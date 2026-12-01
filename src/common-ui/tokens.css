@@ -1,0 +1,20 @@
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.css');
+
+.hix-ui {
+  --hix-brand: #26364a;
+  --hix-done: #5de2c5;
+  --hix-text: #f5f7fa;
+  --hix-muted: #b8c3cf;
+  --hix-panel: rgb(21 29 40 / 80%);
+  --hix-danger: #ef4444;
+  --hix-space: 16px;
+  --hix-edge: clamp(12px, 3vw, 24px);
+  --hix-radius: 10px;
+  --hix-border: 1px solid rgb(184 195 207 / 30%);
+  --hix-shadow: 0 5px 18px rgb(0 0 0 / 22%);
+  --hix-enter: 300ms;
+  --hix-fade: 250ms;
+  --hix-hint: 200ms;
+  --hix-button: 150ms;
+  font-family: Pretendard, system-ui, sans-serif;
+}

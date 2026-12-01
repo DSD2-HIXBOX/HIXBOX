@@ -1,0 +1,50 @@
+@import './tokens.css';
+
+.hix-ui { position: fixed; inset: 0; z-index: 20; color: var(--hix-text); pointer-events: none; }
+.hix-ui [hidden], .hix-ui[hidden] { display: none !important; }
+.hix-ui h2, .hix-ui p { margin: 0; }
+.hix-ui h2 { font-size: 1.1rem; }
+.hix-ui p, .hix-ui li { line-height: 1.45; }
+.hix-panel { padding: var(--hix-space); border: var(--hix-border); border-radius: var(--hix-radius); background: var(--hix-panel); box-shadow: var(--hix-shadow); }
+.hix-mission { position: absolute; inset: var(--hix-edge) auto auto var(--hix-edge); max-width: min(320px, calc(100% - 140px)); transition: opacity var(--hix-fade); }
+.hix-mission[data-fading] { opacity: 0; }
+.hix-mission h2 { color: var(--hix-accent); }
+.hix-mission p { color: var(--hix-muted); margin-top: 5px; }
+.hix-check { color: var(--hix-done); }
+.hix-actions { position: absolute; top: var(--hix-edge); right: var(--hix-edge); display: flex; gap: 8px; }
+.hix-ui button { pointer-events: auto; color: inherit; font: inherit; font-weight: 650; background: var(--hix-panel); padding: 10px 14px; border: var(--hix-border); border-radius: var(--hix-radius); cursor: pointer; transition: transform var(--hix-button), background var(--hix-button); }
+.hix-ui button:hover { transform: scale(1.03); background: var(--hix-brand); }
+.hix-ui button:active { transform: scale(.97); }
+.hix-ui button:focus-visible, .hix-ui input:focus-visible { outline: 2px solid var(--hix-accent); outline-offset: 2px; }
+.hix-actions button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; }
+.hix-ui svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.hix-reticle { position: absolute; top: 50%; left: 50%; width: 7px; height: 7px; border: 1px solid #f5f7fa; border-radius: 50%; box-shadow: 0 0 0 1px #151d28b0, inset 0 0 0 1px #151d2880; transform: translate(-50%, -50%); }
+.hix-hint { position: absolute; top: calc(50% + 20px); left: 50%; translate: -50% 0; max-width: calc(100% - 2 * var(--hix-edge)); padding: 7px 11px; white-space: nowrap; animation: hix-pop var(--hix-hint) ease-out both; }
+.hix-ui kbd { font: inherit; color: var(--hix-text); background: var(--hix-brand); border: var(--hix-border); border-radius: 8px; padding: 2px 7px; margin-right: 6px; }
+.hix-agent { position: absolute; bottom: var(--hix-edge); left: 50%; translate: -50% 0; width: min(570px, calc(100% - 2 * var(--hix-edge))); box-sizing: border-box; display: flex; align-items: center; gap: 12px; animation: hix-slide var(--hix-enter) ease-out both; }
+.hix-agent[data-leaving] { animation: hix-out var(--hix-fade) ease both; }
+.hix-agent img { width: 38px; height: 38px; object-fit: contain; border-radius: 8px; }
+.hix-agent p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.hix-wave { margin-left: 6px; color: var(--hix-done); vertical-align: middle; }
+.hix-wave:not([hidden]) { animation: hix-wave 850ms ease-in-out infinite alternate; }
+.hix-ui:has(dialog[open]) .hix-wave { animation-play-state: paused; }
+.hix-warning { position: absolute; inset: 0; box-shadow: inset 0 0 42px rgb(239 68 68 / 45%); }
+.hix-warning p { position: absolute; left: 50%; top: var(--hix-edge); translate: -50% 0; max-width: calc(100% - 2 * var(--hix-edge)); border-color: var(--hix-danger); text-align: center; }
+.hix-ui dialog { pointer-events: auto; width: min(420px, calc(100% - 2 * var(--hix-edge))); max-height: calc(100% - 2 * var(--hix-edge)); box-sizing: border-box; color: inherit; font: inherit; }
+.hix-ui dialog[open] { display: grid; gap: 12px; animation: hix-pop var(--hix-fade) ease-out both; }
+.hix-ui dialog::backdrop { background: rgb(0 0 0 / 50%); backdrop-filter: blur(4px); }
+.hix-ui dialog ul { padding-inline-start: 22px; margin-block: 0; }
+.hix-ui dialog label { display: flex; align-items: center; gap: 8px; }
+.hix-ui dialog input { accent-color: var(--hix-done); }
+.hix-stars { display: flex; gap: 6px; color: var(--hix-muted); }
+.hix-stars svg { width: 27px; height: 27px; animation: hix-pop var(--hix-enter) ease-out both; animation-delay: var(--delay); }
+.hix-stars .earned { color: var(--hix-done); fill: var(--hix-done); }
+.hix-analysis { animation: hix-slide var(--hix-enter) 450ms ease-out both; }
+@media (max-width: 980px) { .hix-warning p { top: calc(var(--hix-edge) + 112px); } }
+@keyframes hix-pop { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: scale(1); } }
+@keyframes hix-slide { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes hix-out { to { opacity: 0; } }
+@keyframes hix-wave { from { transform: scaleY(.6); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .hix-ui *, .hix-ui *::backdrop { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
+}
