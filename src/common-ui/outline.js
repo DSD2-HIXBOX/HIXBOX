@@ -5,7 +5,19 @@ import {
 } from 'three';
 import { timing } from './config.js';
 
-export const outlineDefaults = Object.freeze({ thickness: 1, glow: 1 });
+export const outlineLimits = Object.freeze({
+  thickness: Object.freeze({ min: .5, max: 2.5 }),
+  glow: Object.freeze({ min: 0, max: 2 }),
+});
+export const outlineDefaults = Object.freeze({
+  thickness: outlineLimits.thickness.max,
+  glow: outlineLimits.glow.max,
+});
+
+function outlineSetting(name, value) {
+  const { min, max } = outlineLimits[name];
+  return Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : outlineDefaults[name];
+}
 const levels = { idle: .68, aimed: .87, ready: 1 };
 
 function makeTarget() {
@@ -98,7 +110,7 @@ export function createOutlines(color, resolveMesh = target => target) {
     uniforms: {
       mask: { value: mask.texture }, maskDepth: { value: mask.depthTexture },
       sceneDepth: { value: depth.depthTexture }, pixel: { value: new Vector2(1, 1) },
-      tint: { value: new Color(color) }, thickness: { value: 1 }, glow: { value: 1 },
+      tint: { value: new Color(color) }, thickness: { value: outlineDefaults.thickness }, glow: { value: outlineDefaults.glow },
       nearPlane: { value: .1 }, farPlane: { value: 100 }, orthographic: { value: 0 },
     },
     vertexShader: `
@@ -232,8 +244,8 @@ export function createOutlines(color, resolveMesh = target => target) {
     update, render,
     setColor(value) { blend.uniforms.tint.value.set(value); },
     setStyle(style = outlineDefaults) {
-      blend.uniforms.thickness.value = Number.isFinite(style.thickness) ? Math.max(.5, Math.min(2.5, style.thickness)) : 1;
-      blend.uniforms.glow.value = Number.isFinite(style.glow) ? Math.max(0, Math.min(2, style.glow)) : 1;
+      blend.uniforms.thickness.value = outlineSetting('thickness', style.thickness);
+      blend.uniforms.glow.value = outlineSetting('glow', style.glow);
     },
     dispose() {
       for (const entry of entries.values()) remove(entry);

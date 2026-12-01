@@ -1,6 +1,6 @@
 import { Mesh, MeshStandardMaterial, Vector3, SphereGeometry } from 'three';
 import { accents, scenarios } from '../config.js';
-import { outlineDefaults } from '../outline.js';
+import { outlineDefaults, outlineLimits } from '../outline.js';
 import './dev-mode.css';
 
 const first = { number: 1, progress: 35, title: '테스트 · 미션 카드', goal: '목표 문구와 강조색을 확인하세요.' };
@@ -73,8 +73,8 @@ export function mountDevMode({ ui, scene, camera, outlines, selections, explorat
   tuning.className = 'hix-dev-outline';
   tuning.innerHTML = `<summary>테두리 조정</summary>
     <label>색상 <input type="color" name="color"></label>
-    <label>두께 <input type="range" name="thickness" min=".5" max="2.5" step=".1" value="${outlineDefaults.thickness}"></label>
-    <label>발광 <input type="range" name="glow" min="0" max="2" step=".1" value="${outlineDefaults.glow}"></label>`;
+    <label>두께 <input type="range" name="thickness" min="${outlineLimits.thickness.min}" max="${outlineLimits.thickness.max}" step=".1" value="${outlineDefaults.thickness}"></label>
+    <label>발광 <input type="range" name="glow" min="${outlineLimits.glow.min}" max="${outlineLimits.glow.max}" step=".1" value="${outlineDefaults.glow}"></label>`;
   const colorInput = tuning.querySelector('[name="color"]');
   const thicknessInput = tuning.querySelector('[name="thickness"]');
   const glowInput = tuning.querySelector('[name="glow"]');

@@ -60,6 +60,15 @@ test('one mask groups both leaves, tracks movement, and leaves the original scen
   assert.equal(proxies[1].matrixWorld.elements[12], 1.2);
   assert.equal(occlusion.material.depthWrite, true);
   assert.equal(composite.target, null);
+  const { thickness, glow } = composite.scene.children[0].material.uniforms;
+  assert.equal(thickness.value, 2.5);
+  assert.equal(glow.value, 2);
+  outlines.setStyle({ thickness: 1, glow: 0 });
+  assert.equal(thickness.value, 1);
+  assert.equal(glow.value, 0);
+  outlines.setStyle();
+  assert.equal(thickness.value, 2.5);
+  assert.equal(glow.value, 2);
   assert.equal(scene.overrideMaterial, null);
   assert.deepEqual(door.children, [left, right]);
   assert.equal(right.material, surface);
