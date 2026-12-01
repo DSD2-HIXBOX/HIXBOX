@@ -57,6 +57,12 @@ export function createOutlines(color, resolveMesh) {
   }
 
   return {
+    setColor(color) {
+      tint.set(color);
+      for (const shells of outlines.values()) {
+        for (const { node } of shells) node.material.color?.copy(tint);
+      }
+    },
     update(selectable, aimed, ms) {
       const active = new Set([...selectable].map(resolveMesh).filter(Boolean));
       const focused = resolveMesh(aimed);

@@ -17,3 +17,5 @@
 `scenario` 값은 `earthquake`, `fire-escape`, `extinguisher`, `flood`입니다. `agent`의 `name`, `image`, `expressions`, `play`는 해당 재난이 제공합니다. 3D 에이전트 모델과 표정 상태는 기존 장면에서 관리합니다. 음성 재생 함수 `play({ text, expression, volume })`는 `finished` Promise와 `pause()`, `resume()`, `stop()`, `setVolume(volume)`을 반환합니다. 완료, 오류, 제한 시간 만료 시 조작 권한을 복구합니다. 자막은 발화 단위로 1~2줄 분량을 전달합니다. `playWarning`도 같은 미디어 인터페이스를 사용합니다.
 
 학교 탐색은 PC DOM UI 적용 예시입니다. 몰입형 XR에서 같은 UI를 표시하려면 별도 XR 렌더링 연결이 필요합니다. 각 재난에서 미션, 음성, 경고와 평가 데이터를 연결한 뒤 기존 HUD의 중복 표시를 정리하세요.
+
+개발 모드 실행 방법과 재난별 에이전트 리소스 등록 방식은 [공통 UI 가이드](../COMMON_UI_GUIDE.md)에 있습니다.

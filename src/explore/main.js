@@ -47,10 +47,18 @@ async function main(){
  const smoothEye=new SmoothEye(EYE);smoothEye.reset(spawn.y);
  const interaction=new ExploreInteraction(world,notify);interaction.ray.far=2.5;
  const posture={updatePC(p,c){collision.height=1.7;c.position.y=EYE;},toggle(){},reset(){collision.height=1.7;}};
+ const devModule=import.meta.env.DEV && new URLSearchParams(location.search).get('dev')==='1'
+   ? await import('../common-ui/dev/dev-mode.js')
+   : null;
+ let dev;
  let started=false;
  let introduced=false;
  const ui=createCommonUI({
-   extraControls:[['Shift','빠르게 이동'],['R','시작 위치로 이동']],
+   extraControls:[
+     ['Shift','빠르게 이동'],['R','시작 위치로 이동'],
+     ...(devModule?[['마우스 드래그','개발 모드 시점 변경']]:[]),
+   ],
+   evaluate:devModule?.evaluateDemo,
    onPause(paused){
      pc.keys.clear();
      pc.dragging=false;
@@ -58,7 +66,8 @@ async function main(){
        pc.dragMode=false;
        if(document.pointerLockElement===canvas) document.exitPointerLock();
      }else if(started){
-       pc.start();
+       if(devModule) pc.dragMode=true;
+       else pc.start();
      }
    },
    onRestart:()=>location.reload(),
@@ -93,21 +102,34 @@ async function main(){
      event.stopImmediatePropagation();
      ui.pause();
    }
+   if(dev && event.target.closest?.('.hix-dev')) {
+     event.stopImmediatePropagation();
+     return;
+   }
    if(event.code==='KeyR'&&pc.active&&!event.repeat) reset();
  },true);
  loading('화면과 셰이더를 준비하는 중…',95);await renderer.compileAsync(scene,camera);
+ if(devModule){
+   dev=devModule.mountDevMode({ui,scene,camera,outlines});
+   started=true;
+   introduced=true;
+   pc.dragMode=true;
+   showPlaying(true);
+   ui.show();
+ }
  ready=true;$('#pc').disabled=false;$('#pc').textContent='시작하기';$('#loading').hidden=true;loading('준비 완료 · 교실에서 탐색을 시작합니다.',100);$('#door-report').textContent=`교실 출입문 ${doors.doors.filter(d=>d.config.motion!=='hinge').length}곳 · 외부 출입문 ${doors.doors.filter(d=>d.config.motion==='hinge').length}곳 · 원본 문짝으로 열기 / 닫기`;let previous=performance.now(),cullTimer=0;const diagnostics=new URLSearchParams(location.search).has('diagnostics'),drawScene=!(diagnostics&&new URLSearchParams(location.search).get('render')==='off');let perf=null,frameTimes=[];const gl=renderer.getContext(),gpuExtension=gl.getExtension('WEBGL_debug_renderer_info'),gpu=gpuExtension?gl.getParameter(gpuExtension.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);if(diagnostics){perf=document.createElement('output');perf.id='diagnostics';perf.style.cssText='position:fixed;right:15px;top:15px;z-index:99;background:#001c;color:#fff;padding:12px;font:12px monospace';document.body.append(perf);}
  renderer.setAnimationLoop(time=>{const elapsed=Math.max((time-previous)/1000,0),dt=Math.min(elapsed,.05);previous=time;
  if(!started||ui.paused){if(drawScene) renderer.render(scene,camera);return;}
  ui.tick(elapsed*1000);
  const cpuStart=performance.now();pc.update(dt,rig,collision);smoothEye.update(dt,rig.position.y,camera);const body=rig.position;camera.updateMatrixWorld(true);const target=pc.active?interaction.fromCamera(camera):null;
- ui.hint(target?.userData.interactionLabel()?.replace(/^E(?: 키로 | · )/, ''));
+ ui.hint(dev?.hint??target?.userData.interactionLabel()?.replace(/^E(?: 키로 | · )/, ''));
  const normalRange=interaction.ray.far;
  interaction.ray.far=12;
  const aimed=target??(pc.active?interaction.fromCamera(camera):null);
  interaction.ray.far=normalRange;
  interaction.current=target;
- outlines.update(world.targets,aimed,dt*1000);
+ const sample=dev?.sample;
+ outlines.update(sample?[...world.targets,sample]:world.targets,sample??aimed,dt*1000);
  const physicsMs=performance.now()-cpuStart;doors.update(dt,body);elevator.update(dt,body,delta=>{smoothEye.reset(rig.position.y);});if((cullTimer-=dt)<=0){cullTimer=.3;const p=camera.getWorldPosition(new T.Vector3());for(let{o,box}of bounds){const limit=100;o.userData.distanceVisible=o.material.opacity>0&&box.distanceToPoint(p)<limit+(o.userData.distanceVisible!==false?10:0);o.visible=o.userData.distanceVisible&&(o.userData.occlusionCell?.visible??true);}}occlusion.setEnabled(drawScene);if(drawScene)occlusion.update(camera,doors.doors.some(d=>Math.abs(d.progress-(d.open?1:0))>.001));renderer.info.reset();if(drawScene)renderer.render(scene,camera);if(drawScene)occlusion.render(camera);if(perf){if(elapsed>0&&elapsed<1)frameTimes.push(elapsed);if(frameTimes.length>120)frameTimes.shift();const avg=frameTimes.reduce((a,b)=>a+b,0)/frameTimes.length;perf.textContent=`${(1/avg).toFixed(1)} FPS · ${renderer.info.render.calls} calls · ${renderer.info.render.triangles.toLocaleString()} triangles · CPU ${(performance.now()-cpuStart).toFixed(1)}ms / 이동 ${physicsMs.toFixed(1)}ms · 발높이 ${body.y.toFixed(3)}m · ${document.visibilityState}/${document.hasFocus()?'focus':'unfocused'} · ${gpu}`;}});
  window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});window.schoolExplore={renderer,scene,rig,camera,collision,world,interaction,pc,doors,elevator,reset,ui};
 }

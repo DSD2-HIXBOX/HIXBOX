@@ -19,3 +19,14 @@ export const timing = Object.freeze({
   agentExit: 250,
   outline: 200,
 });
+
+export const scenarios = Object.freeze({
+  earthquake: { label: '지진', agentName: '삐오' },
+  'fire-escape': { label: '화재 대피', agentName: '파이' },
+  extinguisher: { label: '소화기 사용법', agentName: '소소' },
+  flood: { label: '홍수', agentName: '버블봇' },
+});
+
+export function resolveAgent(scenario, assets = {}) {
+  return { ...assets, name: assets.name ?? scenarios[scenario]?.agentName };
+}

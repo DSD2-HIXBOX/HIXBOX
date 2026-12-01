@@ -1,18 +1,31 @@
 import './style.css';
 import { playWarningTone } from './warning-audio.js';
-import { accents, controls, timing } from './config.js';
+import { accents, resolveAgent, timing } from './config.js';
+import { createControlGuide, icon } from './control-guide.js';
 
-const icon = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+const actionIcons = {
+  resume: 'm9 5 11 7-11 7z',
+  controls: 'M3 7h18v10H3zM7 10h.01m4 0h.01m4 0h.01m3 0h.01M7 13h.01m3 1h6m2-1h.01',
+  settings: 'M4 7h16M4 17h16M8 4v6m8 4v6',
+  restart: 'M4 5v6h6M4.5 11a8 8 0 1 1 1 6',
+  home: 'm3 10 9-7 9 7v10h-6v-6H9v6H3z',
+  back: 'm14 6-6 6 6 6',
+};
 const star = icon('m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z');
 
 export function createCommonUI({
-  scenario, agent = {}, extraControls = [], onPause, onInputLock, onRestart, onHome,
-  onVolume, evaluate, playWarning = playWarningTone, mount = document.body,
+  scenario, agent = {}, agents = {}, extraControls = [], onPause, onInputLock, onRestart, onHome,
+  onVolume, onAgentChange, evaluate, playWarning = playWarningTone, mount = document.body,
 } = {}) {
   const root = document.createElement('div');
   root.className = 'hix-ui';
   root.hidden = true;
-  root.style.setProperty('--hix-accent', accents[scenario] ?? 'var(--hix-done)');
+  let currentScenario = scenario;
+  const identityForScenario = () => resolveAgent(currentScenario, {
+    ...agents[currentScenario], ...(currentScenario === scenario ? agent : {}),
+  });
+  const applyAccent = () => root.style.setProperty('--hix-accent', accents[currentScenario] ?? 'var(--hix-done)');
+  applyAccent();
   root.innerHTML = `
     <section class="hix-panel hix-mission" aria-live="polite" hidden>
       <h2></h2><p></p><span class="hix-check" hidden>${icon('m5 12 4 4 10-10')} 완료</span>
@@ -26,7 +39,7 @@ export function createCommonUI({
     <section class="hix-panel hix-agent" aria-live="polite" hidden>
       <img alt="" hidden><div><strong></strong><span class="hix-wave" hidden>${icon('M4 11v2m4-5v8m4-11v14m4-11v8m4-5v2')}</span><p></p></div>
     </section>
-    <div class="hix-warning" hidden><p class="hix-panel" role="alert"></p></div>
+    <div class="hix-warning" hidden><div class="hix-panel hix-alert" role="alert">${icon('M12 3 2 20h20zM12 9v4m0 3h.01')}<p></p></div></div>
     <dialog class="hix-panel" aria-labelledby="hix-dialog-title"></dialog>`;
   mount.append(root);
   const find = selector => root.querySelector(selector);
@@ -57,7 +70,8 @@ export function createCommonUI({
     }
   }
 
-  const button = (action, label) => `<button type="button" data-action="${action}">${label}</button>`;
+  const button = (action, label, iconName = action, primary = false) =>
+    `<button type="button" class="hix-menu-button${primary ? ' hix-primary' : ''}" data-action="${action}">${actionIcons[iconName] ? icon(actionIcons[iconName]) : ''}<span>${label}</span></button>`;
   const titles = {
     pause: '일시 정지', controls: '조작 방법', intro: '기본 조작 방법',
     settings: '설정', restart: '다시 시작할까요?', home: '메인으로 돌아갈까요?', result: '체험 완료',
@@ -65,21 +79,16 @@ export function createCommonUI({
 
   function show(next) {
     page = next;
+    dialog.dataset.page = next;
     dialog.innerHTML = `<h2 id="hix-dialog-title">${titles[next]}</h2>`;
     if (next === 'pause') {
-      dialog.insertAdjacentHTML('beforeend', button('resume', '계속하기') + button('controls', '조작 방법')
+      dialog.insertAdjacentHTML('beforeend', button('resume', '계속하기', 'resume', true) + button('controls', '조작 방법')
         + button('settings', '설정') + button('restart', '다시 시작') + button('home', '메인으로 돌아가기'));
     } else if (next === 'controls' || next === 'intro') {
-      const list = document.createElement('ul');
-      for (const [key, description] of [...controls, ...extraControls]) {
-        const item = document.createElement('li');
-        const label = document.createElement('kbd');
-        label.textContent = key;
-        item.append(label, description);
-        list.append(item);
-      }
-      dialog.append(list);
-      dialog.insertAdjacentHTML('beforeend', next === 'intro' ? button('resume', '시작하기') : button('back', '뒤로'));
+      dialog.append(createControlGuide(extraControls));
+      dialog.insertAdjacentHTML('beforeend', next === 'intro'
+        ? button('resume', '체험 시작', 'resume', true)
+        : button('back', '뒤로'));
     } else if (next === 'settings') {
       dialog.insertAdjacentHTML('beforeend', '<label>안내 음량 <input aria-label="안내 음량" type="range" min="0" max="1" step=".05"></label>' + button('back', '뒤로'));
       const range = dialog.querySelector('input');
@@ -176,6 +185,7 @@ export function createCommonUI({
     speech = null;
     media.delete(current.audio);
     if (current.lock) onInputLock?.(false);
+    try { current.identity.setExpression?.(undefined, current.identity.model); } catch { /* Keep UI cleanup independent of the model adapter. */ }
     current.audio?.stop();
     subtitle.dataset.leaving = '';
     exitTimer = setTimeout(() => { subtitle.hidden = true; }, timing.agentExit);
@@ -183,7 +193,35 @@ export function createCommonUI({
 
   return {
     get paused() { return paused; },
-    show() { root.hidden = false; },
+    get agent() { return identityForScenario(); },
+    setScenario(value) {
+      if (value === currentScenario) return;
+      hideSpeech();
+      const previous = identityForScenario();
+      currentScenario = value;
+      applyAccent();
+      if (!root.hidden) onAgentChange?.(identityForScenario(), previous);
+    },
+    settings() { if (!root.hidden) { back = 'pause'; show('settings'); } },
+    reset() {
+      this.warning(null);
+      missionJob = null;
+      renderMission(null);
+      this.hint(null);
+      hideSpeech();
+      clearTimeout(exitTimer);
+      subtitle.hidden = true;
+      events.length = 0;
+      volume = 1;
+      onVolume?.(volume);
+      result = undefined;
+      if (dialog.open) resume();
+    },
+    show() {
+      if (!root.hidden) return;
+      root.hidden = false;
+      onAgentChange?.(identityForScenario());
+    },
     introduction() { show('intro'); },
     pause() { if (!paused && !root.hidden) show('pause'); },
     tick(ms) {
@@ -211,7 +249,7 @@ export function createCommonUI({
       if (keyNode.textContent !== key) keyNode.textContent = key;
       if (labelNode.textContent !== label) labelNode.textContent = label;
     },
-    speak({ text, kind, expression, timeoutMs = 60000 }, identity = agent) {
+    speak({ text, kind, expression, timeoutMs = 60000 }, identity = identityForScenario()) {
       hideSpeech();
       clearTimeout(exitTimer);
       subtitle.removeAttribute('data-leaving');
@@ -222,25 +260,33 @@ export function createCommonUI({
       const portrait = identity.expressions?.[expression] ?? identity.image;
       image.hidden = !portrait;
       if (portrait) image.src = portrait;
-      const current = { lock: kind === 'instruction', remaining: timeoutMs };
+      const current = { identity, lock: kind === 'instruction', remaining: timeoutMs };
       speech = current;
       if (current.lock) onInputLock?.(true);
       const wave = subtitle.querySelector('.hix-wave');
       wave.hidden = !identity.play;
       const complete = () => { if (speech === current) hideSpeech(); };
+      const captionOnly = () => {
+        if (speech !== current) return;
+        media.delete(current.audio);
+        try { current.audio?.stop(); } catch { /* Keep the caption after a media failure. */ }
+        current.audio = undefined;
+        wave.hidden = true;
+        if (current.lock) { current.lock = false; onInputLock?.(false); }
+        current.remaining = Math.min(timeoutMs, Math.max(1800, text.length * 85));
+      };
       try {
-        current.audio = identity.play?.({ text, expression, volume });
+        identity.setExpression?.(expression, identity.model);
+        current.audio = identity.play?.({ text, expression, volume, voice: identity.voice });
         if (current.audio) {
           media.add(current.audio);
-          Promise.resolve(current.audio.finished).then(complete, complete);
+          Promise.resolve(current.audio.finished).then(complete, captionOnly);
           if (paused) current.audio.pause();
         } else {
-          wave.hidden = true;
-          if (current.lock) { current.lock = false; onInputLock?.(false); }
-          current.remaining = Math.min(timeoutMs, Math.max(1800, text.length * 85));
+          captionOnly();
         }
       } catch {
-        complete();
+        captionOnly();
       }
     },
     dismissSpeech: hideSpeech,

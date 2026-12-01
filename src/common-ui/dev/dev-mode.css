@@ -1,0 +1,26 @@
+.hix-dev {
+  position: fixed;
+  right: 16px;
+  top: 80px;
+  z-index: 25;
+  width: min(264px, calc(100vw - 32px));
+  max-height: calc(100dvh - 155px);
+  overflow: auto;
+  border: 1px solid #5d7189;
+  border-radius: 10px;
+  color: #f5f7fa;
+  background: rgb(21 29 40 / 95%);
+  font: 600 .81rem Pretendard, system-ui, sans-serif;
+  box-shadow: 0 6px 20px #0004;
+}
+.hix-dev summary { padding: 10px 12px; color: var(--dev-accent); cursor: pointer; }
+.hix-dev-body { padding: 0 10px 10px; }
+.hix-dev label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hix-dev output { display: block; margin: 6px 0 9px; color: var(--dev-accent); }
+.hix-dev-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.hix-dev button, .hix-dev select { padding: 6px; border: 1px solid #53677e; border-radius: 6px; color: inherit; background: #26364a; font: inherit; }
+.hix-dev button:hover { border-color: var(--dev-accent); }
+.hix-dev :focus-visible { outline: 2px solid var(--dev-accent); outline-offset: 1px; }
+@media (max-width: 720px) {
+  .hix-dev { top: auto; bottom: 16px; width: min(220px, calc(100vw - 32px)); max-height: min(42dvh, 330px); }
+}
