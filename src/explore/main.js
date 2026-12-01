@@ -1,5 +1,6 @@
 import { createCommonUI } from '../common-ui/index.js';
 import { createOutlines } from '../common-ui/outline.js';
+import { createSelectionTargets } from '../common-ui/selection-targets.js';
 import{installElevator}from './ElevatorSystem.js';
 import{loadPackedModel}from './loadPackedModel.js';
 import{DAYLIGHT,applySurfaceStability,isStableShell,daylightLights}from './RenderAppearance.js';
@@ -76,8 +77,21 @@ async function main(){
  const pc=new PCInput(camera,canvas,interaction,active=>{
    if(!active&&started) ui.pause();
  },posture);
- const outlines=createOutlines('#5DE2C5',target=>target);pc.yaw=new URLSearchParams(location.search).has('elevatorPreview')?Math.PI:0;pc.pitch=0;pc.onProtection=()=>true;pc.applyView();
- function reset(){smoothEye.reset(spawn.y);doors.reset();rig.position.copy(spawn);rig.rotation.set(0,0,0);tracking.position.set(0,0,0);posture.reset();pc.keys.clear();pc.yaw=new URLSearchParams(location.search).has('elevatorPreview')?Math.PI:0;pc.pitch=0;camera.position.set(0,EYE,0);pc.applyView();notify('교실 시작 위치로 돌아왔습니다.');}
+ const startYaw=new URLSearchParams(location.search).has('elevatorPreview')?Math.PI:-.2;
+ const outlines=createOutlines('#5DE2C5');
+ const selections=createSelectionTargets(outlines);
+ // The two entrances of the classroom used by this exploration spawn.
+ const starterDoors=doors.doors.filter(door=>['door-19','door-20'].includes(door.id));
+ const startTargets=starterDoors.flatMap(door=>door.leaves.map(({pivot})=>({target:pivot,group:door})));
+ selections.setDefaults(startTargets);
+ const startPivots=new Set(startTargets.map(entry=>entry.target));
+ const doorGroups=new Map(doors.doors.flatMap(door=>door.leaves.map(({pivot})=>[pivot,door])));
+ const explorationChoices=world.targets
+   .filter(target=>!startPivots.has(target)&&target.material?.colorWrite!==false)
+   .map(target=>({target,group:doorGroups.get(target)}));
+ selections.setChoices(explorationChoices);
+ pc.yaw=startYaw;pc.pitch=0;pc.onProtection=()=>true;pc.applyView();
+ function reset(showNotice=true){smoothEye.reset(spawn.y);doors.reset();rig.position.copy(spawn);rig.rotation.set(0,0,0);tracking.position.set(0,0,0);posture.reset();pc.keys.clear();pc.yaw=startYaw;pc.pitch=0;camera.position.set(0,EYE,0);pc.applyView();if(showNotice)notify('교실 시작 위치로 돌아왔습니다.');}
  $('#pc').onclick=()=>{
    if(!ready) return;
    started=true;
@@ -108,9 +122,30 @@ async function main(){
    }
    if(event.code==='KeyR'&&pc.active&&!event.repeat) reset();
  },true);
+ function previewDoor(preset){
+   reset(false);
+   if(preset==='start') return;
+   const outside=preset==='outside';
+   const door=outside?doors.doors.find(item=>item.id==='exit-5'):starterDoors[0];
+   if(!door) return;
+   const point=door.openingCenter;
+   if(preset!=='aim'){
+     const offset=preset==='corridor'?1.3:-1.3;
+     const x=outside?point.x:point.x+offset;
+     const z=outside?point.z-2:point.z;
+     const base=outside?door.config.min[1]:spawn.y;
+     const y=collision.floorAt(x,z,base);
+     if(y!==null&&!collision.blocked(x,y,z)){
+       rig.position.set(x,y,z);
+       smoothEye.reset(y);
+     }
+   }
+   pc.yaw=Math.atan2(rig.position.x-point.x,rig.position.z-point.z);
+   pc.applyView();
+ }
  loading('화면과 셰이더를 준비하는 중…',95);await renderer.compileAsync(scene,camera);
  if(devModule){
-   dev=devModule.mountDevMode({ui,scene,camera,outlines});
+   dev=devModule.mountDevMode({ui,scene,camera,outlines,selections,explorationChoices,previewDoor});
    started=true;
    introduced=true;
    pc.dragMode=true;
@@ -119,18 +154,23 @@ async function main(){
  }
  ready=true;$('#pc').disabled=false;$('#pc').textContent='시작하기';$('#loading').hidden=true;loading('준비 완료 · 교실에서 탐색을 시작합니다.',100);$('#door-report').textContent=`교실 출입문 ${doors.doors.filter(d=>d.config.motion!=='hinge').length}곳 · 외부 출입문 ${doors.doors.filter(d=>d.config.motion==='hinge').length}곳 · 원본 문짝으로 열기 / 닫기`;let previous=performance.now(),cullTimer=0;const diagnostics=new URLSearchParams(location.search).has('diagnostics'),drawScene=!(diagnostics&&new URLSearchParams(location.search).get('render')==='off');let perf=null,frameTimes=[];const gl=renderer.getContext(),gpuExtension=gl.getExtension('WEBGL_debug_renderer_info'),gpu=gpuExtension?gl.getParameter(gpuExtension.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);if(diagnostics){perf=document.createElement('output');perf.id='diagnostics';perf.style.cssText='position:fixed;right:15px;top:15px;z-index:99;background:#001c;color:#fff;padding:12px;font:12px monospace';document.body.append(perf);}
  renderer.setAnimationLoop(time=>{const elapsed=Math.max((time-previous)/1000,0),dt=Math.min(elapsed,.05);previous=time;
- if(!started||ui.paused){if(drawScene) renderer.render(scene,camera);return;}
+ if(!started||ui.paused){if(drawScene){renderer.render(scene,camera);outlines.render(renderer,scene,camera);}return;}
  ui.tick(elapsed*1000);
  const cpuStart=performance.now();pc.update(dt,rig,collision);smoothEye.update(dt,rig.position.y,camera);const body=rig.position;camera.updateMatrixWorld(true);const target=pc.active?interaction.fromCamera(camera):null;
- ui.hint(dev?.hint??target?.userData.interactionLabel()?.replace(/^E(?: 키로 | · )/, ''));
+ const inRange=selections.canInteract(target)?target:null;
+ const hint=inRange?.userData.interactionLabel?.()?.replace(/^E(?: 키로 | · )/, '');
+ ui.hint(dev?.hint??hint);
  const normalRange=interaction.ray.far;
  interaction.ray.far=12;
  const aimed=target??(pc.active?interaction.fromCamera(camera):null);
  interaction.ray.far=normalRange;
  interaction.current=target;
  const sample=dev?.sample;
- outlines.update(sample?[...world.targets,sample]:world.targets,sample??aimed,dt*1000);
- const physicsMs=performance.now()-cpuStart;doors.update(dt,body);elevator.update(dt,body,delta=>{smoothEye.reset(rig.position.y);});if((cullTimer-=dt)<=0){cullTimer=.3;const p=camera.getWorldPosition(new T.Vector3());for(let{o,box}of bounds){const limit=100;o.userData.distanceVisible=o.material.opacity>0&&box.distanceToPoint(p)<limit+(o.userData.distanceVisible!==false?10:0);o.visible=o.userData.distanceVisible&&(o.userData.occlusionCell?.visible??true);}}occlusion.setEnabled(drawScene);if(drawScene)occlusion.update(camera,doors.doors.some(d=>Math.abs(d.progress-(d.open?1:0))>.001));renderer.info.reset();if(drawScene)renderer.render(scene,camera);if(drawScene)occlusion.render(camera);if(perf){if(elapsed>0&&elapsed<1)frameTimes.push(elapsed);if(frameTimes.length>120)frameTimes.shift();const avg=frameTimes.reduce((a,b)=>a+b,0)/frameTimes.length;perf.textContent=`${(1/avg).toFixed(1)} FPS · ${renderer.info.render.calls} calls · ${renderer.info.render.triangles.toLocaleString()} triangles · CPU ${(performance.now()-cpuStart).toFixed(1)}ms / 이동 ${physicsMs.toFixed(1)}ms · 발높이 ${body.y.toFixed(3)}m · ${document.visibilityState}/${document.hasFocus()?'focus':'unfocused'} · ${gpu}`;}});
- window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});window.schoolExplore={renderer,scene,rig,camera,collision,world,interaction,pc,doors,elevator,reset,ui};
+ selections.update({
+   aimed:sample??aimed,inRange,ms:dt*1000,enabled:dev?.outlinesEnabled??true,
+   preview:sample?[sample]:[],
+ });
+ const physicsMs=performance.now()-cpuStart;doors.update(dt,body);elevator.update(dt,body,delta=>{smoothEye.reset(rig.position.y);});if((cullTimer-=dt)<=0){cullTimer=.3;const p=camera.getWorldPosition(new T.Vector3());for(let{o,box}of bounds){const limit=100;o.userData.distanceVisible=o.material.opacity>0&&box.distanceToPoint(p)<limit+(o.userData.distanceVisible!==false?10:0);o.visible=o.userData.distanceVisible&&(o.userData.occlusionCell?.visible??true);}}occlusion.setEnabled(drawScene);if(drawScene)occlusion.update(camera,doors.doors.some(d=>Math.abs(d.progress-(d.open?1:0))>.001));renderer.info.reset();if(drawScene)renderer.render(scene,camera);if(drawScene){occlusion.render(camera);outlines.render(renderer,scene,camera);}if(perf){if(elapsed>0&&elapsed<1)frameTimes.push(elapsed);if(frameTimes.length>120)frameTimes.shift();const avg=frameTimes.reduce((a,b)=>a+b,0)/frameTimes.length;perf.textContent=`${(1/avg).toFixed(1)} FPS · ${renderer.info.render.calls} calls · ${renderer.info.render.triangles.toLocaleString()} triangles · CPU ${(performance.now()-cpuStart).toFixed(1)}ms / 이동 ${physicsMs.toFixed(1)}ms · 발높이 ${body.y.toFixed(3)}m · ${document.visibilityState}/${document.hasFocus()?'focus':'unfocused'} · ${gpu}`;}});
+ window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});window.schoolExplore={renderer,scene,rig,camera,collision,world,interaction,pc,doors,elevator,reset,ui,selections};
 }
 main().catch(e=>{console.error(e);$('#loading').hidden=false;loading(`불러오기 실패 · ${e.message}`,0);$('#support').textContent='로컬 서버와 모델 파일 경로를 확인한 뒤 다시 불러와 주세요.';$('#pc').disabled=true;$('#retry').hidden=false;});$('#retry').onclick=()=>location.reload();

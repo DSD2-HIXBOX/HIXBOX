@@ -11,7 +11,11 @@ const actionIcons = {
   home: 'm3 10 9-7 9 7v10h-6v-6H9v6H3z',
   back: 'm14 6-6 6 6 6',
 };
-const star = icon('m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z');
+const star = '<span class="hix-star" aria-hidden="true"></span>';
+const feedbackIcons = {
+  correct: icon('m5 12 4 4 10-10'),
+  incorrect: icon('M4 5v6h6M4.5 11a8 8 0 1 1 1 6'),
+};
 
 export function createCommonUI({
   scenario, agent = {}, agents = {}, extraControls = [], onPause, onInputLock, onRestart, onHome,
@@ -28,7 +32,16 @@ export function createCommonUI({
   applyAccent();
   root.innerHTML = `
     <section class="hix-panel hix-mission" aria-live="polite" hidden>
-      <h2></h2><p></p><span class="hix-check" hidden>${icon('m5 12 4 4 10-10')} 완료</span>
+      <div class="hix-mission-head">
+        <span class="hix-mission-icon">${icon('M5 21V4m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0')}</span>
+        <div><div class="hix-mission-meta"><span class="hix-mission-number"></span><span class="hix-mission-state"></span></div>
+        <h2></h2></div>
+      </div>
+      <p></p>
+      <div class="hix-mission-progress" hidden>
+        <progress max="100" aria-label="미션 진행률"></progress><span aria-hidden="true"></span>
+      </div>
+      <span class="hix-check" hidden>${icon('m5 12 4 4 10-10')} 완료</span>
     </section>
     <div class="hix-actions">
       <button type="button" aria-label="일시 정지" data-action="pause">${icon('M9 5v14m6-14v14')}</button>
@@ -36,14 +49,23 @@ export function createCommonUI({
     </div>
     <div class="hix-reticle" aria-hidden="true"></div>
     <div class="hix-panel hix-hint" hidden><kbd>E</kbd><span></span></div>
-    <section class="hix-panel hix-agent" aria-live="polite" hidden>
-      <img alt="" hidden><div><strong></strong><span class="hix-wave" hidden>${icon('M4 11v2m4-5v8m4-11v14m4-11v8m4-5v2')}</span><p></p></div>
+    <section class="hix-agent" aria-live="polite" hidden>
+      <img alt="" hidden><div class="hix-panel hix-bubble"><span class="hix-feedback" aria-hidden="true" hidden></span><strong></strong><span class="hix-wave" hidden>${icon('M4 11v2m4-5v8m4-11v14m4-11v8m4-5v2')}</span><p></p></div>
     </section>
     <div class="hix-warning" hidden><div class="hix-panel hix-alert" role="alert">${icon('M12 3 2 20h20zM12 9v4m0 3h.01')}<p></p></div></div>
     <dialog class="hix-panel" aria-labelledby="hix-dialog-title"></dialog>`;
   mount.append(root);
   const find = selector => root.querySelector(selector);
   const mission = find('.hix-mission');
+  const missionProgress = find('.hix-mission-progress');
+  const progress = missionProgress.querySelector('progress');
+  function setProgress(value) {
+    missionProgress.hidden = !Number.isFinite(value);
+    if (missionProgress.hidden) return;
+    progress.value = Math.round(Math.max(0, Math.min(value, 100)));
+    missionProgress.lastElementChild.textContent = `${progress.value}%`;
+  }
+
   const subtitle = find('.hix-agent');
   const hint = find('.hix-hint');
   const dialog = find('dialog');
@@ -164,7 +186,12 @@ export function createCommonUI({
     mission.hidden = !value;
     if (!value) return;
     mission.querySelector('h2').textContent = value.title;
-    mission.querySelector('p').textContent = value.goal ?? '';
+    const goal = mission.querySelector('p');
+    goal.textContent = value.goal ?? '';
+    goal.hidden = !value.goal;
+    mission.querySelector('.hix-mission-number').textContent = value.number == null ? '미션' : `미션 ${value.number}`;
+    mission.querySelector('.hix-mission-state').textContent = '진행 중';
+    setProgress(value.progress);
     mission.animate([{ opacity: 0, translate: '0 -6px' }, { opacity: 1, translate: '0 0' }],
       matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : duration);
   }
@@ -234,10 +261,13 @@ export function createCommonUI({
       if (speech && (speech.remaining -= ms) <= 0) hideSpeech();
     },
     mission(value) { missionJob = null; transitionMission(value); },
+    updateMissionProgress(value) { if (!mission.hidden && !missionJob) setProgress(value); },
     completeMission(next) {
       if (mission.hidden) { this.mission(next); return; }
       mission.removeAttribute('data-fading');
       mission.querySelector('.hix-check').hidden = false;
+      mission.querySelector('.hix-mission-state').textContent = '';
+      if (!missionProgress.hidden) setProgress(100);
       missionTime = timing.missionComplete;
       missionJob = () => transitionMission(next);
     },
@@ -256,6 +286,11 @@ export function createCommonUI({
       subtitle.hidden = false;
       subtitle.querySelector('strong').textContent = identity.name ?? '';
       subtitle.querySelector('p').textContent = text;
+      const feedback = subtitle.querySelector('.hix-feedback');
+      const artwork = Object.hasOwn(feedbackIcons, expression) ? feedbackIcons[expression] : '';
+      feedback.hidden = !artwork;
+      feedback.innerHTML = artwork;
+      feedback.dataset.expression = artwork ? expression : '';
       const image = subtitle.querySelector('img');
       const portrait = identity.expressions?.[expression] ?? identity.image;
       image.hidden = !portrait;

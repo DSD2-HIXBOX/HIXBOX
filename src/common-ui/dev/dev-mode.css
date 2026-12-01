@@ -6,21 +6,27 @@
   width: min(264px, calc(100vw - 32px));
   max-height: calc(100dvh - 155px);
   overflow: auto;
-  border: 1px solid #5d7189;
-  border-radius: 10px;
-  color: #f5f7fa;
-  background: rgb(21 29 40 / 95%);
+  border: 1px solid #fff9;
+  border-radius: 16px;
+  color: #202c36;
+  background: rgb(255 251 242 / 91%);
+  backdrop-filter: blur(9px);
   font: 600 .81rem Pretendard, system-ui, sans-serif;
-  box-shadow: 0 6px 20px #0004;
+  box-shadow: inset 0 1px 2px #fff, 0 6px 20px #0003;
 }
-.hix-dev summary { padding: 10px 12px; color: var(--dev-accent); cursor: pointer; }
+.hix-dev summary { padding: 10px 12px; color: color-mix(in srgb, var(--dev-accent) 25%, #202c36); cursor: pointer; }
 .hix-dev-body { padding: 0 10px 10px; }
 .hix-dev label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.hix-dev output { display: block; margin: 6px 0 9px; color: var(--dev-accent); }
+.hix-dev output { display: block; margin: 6px 0 9px; color: color-mix(in srgb, var(--dev-accent) 25%, #202c36); }
 .hix-dev-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
-.hix-dev button, .hix-dev select { padding: 6px; border: 1px solid #53677e; border-radius: 6px; color: inherit; background: #26364a; font: inherit; }
-.hix-dev button:hover { border-color: var(--dev-accent); }
+.hix-dev button, .hix-dev select { padding: 6px; border: 1px solid #b4a78d77; border-radius: 6px; color: inherit; background: #fffdf7; font: inherit; }
+.hix-dev button:hover { border-color: color-mix(in srgb, var(--dev-accent) 25%, #202c36); }
 .hix-dev :focus-visible { outline: 2px solid var(--dev-accent); outline-offset: 1px; }
 @media (max-width: 720px) {
   .hix-dev { top: auto; bottom: 16px; width: min(220px, calc(100vw - 32px)); max-height: min(42dvh, 330px); }
 }
+.hix-dev-outline { margin-bottom: 8px; border: 1px solid #b4a78d77; border-radius: 8px; }
+.hix-dev-outline > summary { padding: 6px 8px; }
+.hix-dev-outline label { padding: 3px 8px; }
+.hix-dev-outline input[type="range"] { width: 105px; accent-color: var(--dev-accent); }
+.hix-dev-outline input[type="color"] { width: 32px; height: 24px; padding: 0; border: 0; background: none; }

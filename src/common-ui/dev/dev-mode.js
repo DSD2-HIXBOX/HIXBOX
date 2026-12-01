@@ -1,9 +1,10 @@
 import { Mesh, MeshStandardMaterial, Vector3, SphereGeometry } from 'three';
 import { accents, scenarios } from '../config.js';
+import { outlineDefaults } from '../outline.js';
 import './dev-mode.css';
 
-const first = { title: '테스트 · 미션 카드', goal: '목표 문구와 강조색을 확인하세요.' };
-const next = { title: '테스트 · 다음 미션', goal: '미션 전환 효과를 확인하세요.' };
+const first = { number: 1, progress: 35, title: '테스트 · 미션 카드', goal: '목표 문구와 강조색을 확인하세요.' };
+const next = { number: 2, progress: 0, title: '테스트 · 다음 미션', goal: '미션 전환 효과를 확인하세요.' };
 const warning = '테스트 경고 · 배너와 경고음 확인';
 const announcement = '흔들림이 멈췄습니다. 주변의 위험을 확인하고 안전한 경로로 대피하세요.';
 
@@ -33,13 +34,14 @@ export function evaluateDemo(events) {
   };
 }
 
-export function mountDevMode({ ui, scene, camera, outlines }) {
+export function mountDevMode({ ui, scene, camera, outlines, selections, explorationChoices, previewDoor }) {
   const sample = new Mesh(new SphereGeometry(.055, 24, 16), new MeshStandardMaterial({ color: '#26364A', roughness: .65 }));
   const direction = new Vector3();
   const offset = new Vector3();
   sample.visible = false;
   scene.add(sample);
   let showHint = false;
+  let outlinesEnabled = true;
   let glowing = false;
   let missionVisible = false;
 
@@ -67,10 +69,24 @@ export function mountDevMode({ ui, scene, camera, outlines }) {
   label.append(select);
   const agent = document.createElement('output');
   body.append(label, agent);
+  const tuning = document.createElement('details');
+  tuning.className = 'hix-dev-outline';
+  tuning.innerHTML = `<summary>테두리 조정</summary>
+    <label>색상 <input type="color" name="color"></label>
+    <label>두께 <input type="range" name="thickness" min=".5" max="2.5" step=".1" value="${outlineDefaults.thickness}"></label>
+    <label>발광 <input type="range" name="glow" min="0" max="2" step=".1" value="${outlineDefaults.glow}"></label>`;
+  const colorInput = tuning.querySelector('[name="color"]');
+  const thicknessInput = tuning.querySelector('[name="thickness"]');
+  const glowInput = tuning.querySelector('[name="glow"]');
+  tuning.addEventListener('input', () => {
+    outlines.setColor(colorInput.value);
+    outlines.setStyle({ thickness: thicknessInput.valueAsNumber, glow: glowInput.valueAsNumber });
+  });
 
   function changeScenario() {
     ui.setScenario(select.value);
-    outlines.setColor(accents[select.value]);
+    colorInput.value = accents[select.value];
+    outlines.setColor(colorInput.value);
     agent.textContent = ui.agent.name;
     panel.style.setProperty('--dev-accent', accents[select.value]);
   }
@@ -80,6 +96,11 @@ export function mountDevMode({ ui, scene, camera, outlines }) {
     outline(false);
     showHint = false;
     missionVisible = false;
+    outlinesEnabled = true;
+    selections.setChoices(explorationChoices);
+    thicknessInput.value = outlineDefaults.thickness;
+    glowInput.value = outlineDefaults.glow;
+    outlines.setStyle();
     select.value = 'earthquake';
     changeScenario();
   }
@@ -93,10 +114,29 @@ export function mountDevMode({ ui, scene, camera, outlines }) {
     ui.speak({ text, expression, kind: 'feedback' });
   }
 
+  function testDoor(preset, choices = []) {
+    outline(false);
+    showHint = false;
+    outlinesEnabled = true;
+    selections.setChoices(choices);
+    previewDoor(preset);
+  }
+
   const actions = [
+    ['시작 교실 문', () => testDoor('start')],
+    ['여러 선택지', () => {
+      testDoor('outside', explorationChoices);
+      outline(true);
+    }],
+    ['문 조준', () => testDoor('aim')],
+    ['문 접근', () => testDoor('near')],
+    ['복도에서 보기', () => testDoor('corridor', explorationChoices)],
+    ['실외에서 보기', () => testDoor('outside', explorationChoices)],
+    ['테두리 켜기 / 끄기', () => { outlinesEnabled = !outlinesEnabled; }],
     ['시작 조작 안내', () => ui.introduction()],
     ['미션 표시', () => mission(first)],
     ['미션 변경', () => mission(next)],
+    ['진행률 70%', () => ui.updateMissionProgress(70)],
     ['미션 완료', () => {
       if (!missionVisible) mission(first);
       ui.completeMission(next);
@@ -142,12 +182,13 @@ export function mountDevMode({ ui, scene, camera, outlines }) {
     button.onclick = run;
     buttons.append(button);
   }
-  body.append(buttons);
+  body.append(tuning, buttons);
   document.body.append(panel);
   select.onchange = changeScenario;
   changeScenario();
 
   return {
+    get outlinesEnabled() { return outlinesEnabled; },
     get hint() { return showHint ? '테스트 · 사물 상호작용' : undefined; },
     get sample() { return glowing ? sample : null; },
   };
