@@ -1,0 +1,28 @@
+{
+  "branch": "earthquake",
+  "tests": 130,
+  "passed": 130,
+  "failed": 0,
+  "build": "passed",
+  "commonUiOriginalFilesPreserved": 10,
+  "sourceCharacterPngsPreserved": 9,
+  "manifestBytes": 27779,
+  "browser": {
+    "introToQuakeToTimeout": true,
+    "realEKeyDeskCorrect": true,
+    "realEKeyDoorBookcaseWindowIncorrect": true,
+    "retryAfterIncorrect": true,
+    "pauseClockFrozen": true,
+    "microphoneListening": true,
+    "unrelatedQuestionRedirect": true,
+    "corridorAfterQuake": true
+  },
+  "aiResponseVerified": false,
+  "apiKeyConfigured": false,
+  "limitations": [
+    "Some obstructed desk approaches require repositioning or another desk.",
+    "Book falls are kinematic effects; existing static collision remains.",
+    "Human speech transcription and live AI replies require additional verification."
+  ],
+  "pushed": false
+}

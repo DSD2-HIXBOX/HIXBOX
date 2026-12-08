@@ -1,0 +1,118 @@
+/* 삐오 캐릭터 스타일 — 캐릭터만 담음(대화창·버튼 같은 UI는 없음).
+   모든 클래스에 pio- 를 붙여 다른 프로젝트의 스타일과 겹치지 않게 함 */
+
+.pio-layer {                             /* 화면 전체를 덮는 투명한 층. 3D 캔버스 위에 얹힘 */
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;                  /* 층 자체는 클릭을 가로채지 않음 */
+  z-index: var(--pio-z, 20);
+  --pio-lamp: #F5841F;
+}
+
+.pio-home {                              /* 삐오의 '제자리'. 발바닥이 (--pio-x, --pio-y)에 오도록 놓임 */
+  position: absolute;
+  left: var(--pio-x, 50%);
+  top: var(--pio-y, 92%);
+  width: var(--pio-size, 240px);
+  aspect-ratio: 600 / 700;               /* 몸통 PNG(600×700) 비율 고정 */
+  transform: translate(-50%, -98.4%);
+  transform-origin: 50% 98.4%;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pio-home[data-visible="false"] { visibility: hidden; }
+
+.pio-mover {                             /* 실제로 움직이는 덩어리. 발바닥 기준으로 이동·축소 */
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform-origin: 50% 98.4%;
+  pointer-events: none;
+  border-radius: 24px;
+  touch-action: manipulation;
+}
+.pio-home[data-interactive="true"] .pio-mover { pointer-events: auto; cursor: pointer; }
+.pio-mover:focus-visible { outline: 3px solid var(--pio-lamp); outline-offset: 6px; }
+
+.pio-rig, .pio-lean, .pio-hop, .pio-stride { position: absolute; inset: 0; display: block; }
+.pio-lean   { transform-origin: 50% 88%; }   /* 발 근처를 축으로 기울어짐 */
+.pio-hop    { transform-origin: 50% 98%; }   /* 발바닥을 축으로 눌림 */
+.pio-stride { transform-origin: 50% 98%; }
+
+.pio-view, .pio-flash {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+/* 달릴 때 쓰는 16방향 그림(한 줄 시트). 제자리에 서 있을 때는 숨김 */
+.pio-spin {
+  position: absolute;
+  inset: 0;
+  display: block;
+  visibility: hidden;
+  pointer-events: none;
+}
+.pio-spin-layer {                        /* 아래부터: 다리 둘 → 옆으로 나온 팔 → 몸통 → 몸 앞의 팔 */
+  position: absolute;
+  inset: 0;
+  display: block;
+  background-repeat: no-repeat;
+  background-size: 1600% 100%;
+}
+.pio-home[data-visible="true"] .pio-mover[data-mode="sprite"] .pio-spin { visibility: visible; }
+.pio-mover[data-mode="sprite"] .pio-view,
+.pio-mover[data-mode="sprite"] .pio-arm,
+.pio-mover[data-mode="sprite"] .pio-halo,
+.pio-mover[data-mode="sprite"] .pio-flash { visibility: hidden; }
+
+/* 팔: 몸통과 따로 받은 PNG. 몸통 뒤에 깔아 어깨 쪽 끝을 가림 */
+.pio-arm {
+  position: absolute;
+  height: auto;
+  display: block;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.pio-arm-l { top: 54%; left: 2.4%;  width: 23%;   transform-origin: 76% 18%; transform: rotate(-8deg); }
+.pio-arm-r { top: 54%; left: 74.8%; width: 22.8%; transform-origin: 23% 18%; transform: rotate(8deg); }
+
+/* 바닥 그림자: 캐릭터 밖에 따로 두는 효과 */
+.pio-shadow-hop { position: absolute; left: 24%; right: 24%; bottom: -1.5%; height: 6%; display: block; }
+.pio-shadow {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(43, 38, 35, 0.20), rgba(43, 38, 35, 0.07) 60%, rgba(43, 38, 35, 0));
+}
+.pio-layer[data-shadow="false"] .pio-shadow-hop { display: none; }
+
+/* 경고등 효과: PNG는 그대로 두고 그 위에 겹침 */
+.pio-flash {                             /* 같은 PNG의 경고등 부분만 밝게 겹친 것 */
+  clip-path: inset(1% 36.5% 85.6% 37.3%);
+  filter: brightness(1.25) saturate(1.7);
+  opacity: 0;
+}
+.pio-halo {                              /* 경고등 주변으로 번지는 주황빛 */
+  position: absolute;
+  left: 50.4%;
+  top: 7.4%;
+  width: 56%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side,
+    rgba(255, 170, 60, 0.80) 0%,
+    rgba(248, 136, 28, 0.50) 24%,
+    rgba(245, 132, 31, 0.18) 52%,
+    rgba(245, 132, 31, 0) 100%);
+  opacity: 0;
+  pointer-events: none;
+}

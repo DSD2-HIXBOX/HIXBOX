@@ -1,0 +1,23 @@
+가방 배치 (earthquake 브랜치)
+
+원본: 사용자가 제공한 bag.glb. public/models/explore/bag.glb에 바이트 그대로 복사.
+독립 root: earthquake-school-bag (window.schoolExplore.schoolBag.root)
+위치: 중심 X 35.30, Z -7.35 / 바닥 Y 5.7495999m.
+크기: 높이 0.42m, 폭 약 0.385m, 깊이 약 0.276m. 균일 비율 스케일만 적용.
+기존 책상/의자와 겹치지 않는 공간을 충돌 데이터로 검사했고 시작 통로 X=36과 0.5m 이상 이격.
+기존 충돌체나 가방용 충돌/획득/머리 보호/상호작용 타깃은 추가하지 않음.
+원본 내부 변환/메시/재질을 병합하지 않아 추후 독립적으로 집을 수 있음.
+
+원본은 KHR_materials_pbrSpecularGlossiness 확장을 사용.
+현행 Three.js 기본 로더가 이 확장을 무시하므로 가방 전용 플러그인으로 원본 diffuseFactor,
+glossinessFactor, specularFactor를 읽음. 현재 원본은 재질 3개이고 이미지 텍스처는 없음.
+원본 파일/색상 값을 수정하지 않음.
+
+감지 영역 표시는 개발자 모드(?dev=1)에서만 생성하며 표시 상태 기본값은 false.
+일반 주소 / 에서는 구역 박스/경계선/개발자 패널을 만들지 않음.
+개발자 모드도 '감지 영역'을 직접 켜야 표시. 내부 감지와 이벤트는 표시 상태와 무관하게 계속 동작.
+
+Asset credit (source GLB metadata):
+Cartoon Low-Poly SchoolBag 3D - Mobile Optimized by asimijaz510
+https://sketchfab.com/3d-models/cartoon-low-poly-schoolbag-3d-mobile-optimized-596fc725f99b4c56b8e5ecf33e26a028
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/

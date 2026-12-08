@@ -1,0 +1,28 @@
+{
+  "branch": "earthquake",
+  "tests": 139,
+  "passed": 139,
+  "failed": 0,
+  "build": "passed",
+  "commonUiFilesPreserved": 10,
+  "originalCharacterPngsPreserved": 9,
+  "start": [
+    36,
+    5.7496,
+    -4.8
+  ],
+  "initialPitch": -0.25,
+  "introPreferredSpawnDistance": 2.8,
+  "introStopDistance": 1.8,
+  "deskHorizontalReach": 2.2,
+  "browser": {
+    "pioFullBodyVisible": true,
+    "singleEWithoutPreciseAim": true,
+    "deskProtectedAndCorrectRecordRetained": true,
+    "riseAfterQuakeWithE": true,
+    "handsHiddenUnderDesk": true,
+    "bagOnlyAtScreenTop": true,
+    "bagHeadProtectionRecordRetained": true
+  },
+  "githubPush": false
+}

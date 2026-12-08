@@ -1,0 +1,35 @@
+{
+  "branch": "earthquake",
+  "uploaded": false,
+  "tests": {
+    "total": 157,
+    "passed": 157,
+    "failed": 0,
+    "log": "/private/tmp/exit-final-tests.log"
+  },
+  "build": "passed",
+  "step07Implemented": false,
+  "browser": {
+    "mission04": true,
+    "doorInteractions": [
+      "exit-7",
+      "exit-8"
+    ],
+    "obstacleCollisionAndDetour": true,
+    "agentWaitsAndCrossesBothDoors": true,
+    "pausedElapsedBefore": 0.5666000000000004,
+    "pausedElapsedAfter": 0.5666000000000004,
+    "timeoutContinues": true,
+    "outsidePosition": [
+      25.141799999999872,
+      2.6995999813079834,
+      23.517
+    ],
+    "step07Ready": true,
+    "bagId": "bag-0",
+    "handsVisible": false,
+    "consoleErrors": []
+  },
+  "originalAssetsChanged": false,
+  "preview": "http://127.0.0.1:5173/"
+}

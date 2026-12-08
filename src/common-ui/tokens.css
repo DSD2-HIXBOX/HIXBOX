@@ -1,0 +1,27 @@
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.css');
+
+.hix-ui {
+  --hix-brand: #f2eee6;
+  --hix-highlight: #fffdf7;
+  --hix-pastel: color-mix(in srgb, var(--hix-accent) 28%, var(--hix-highlight));
+  --hix-accent-ink: color-mix(in srgb, var(--hix-accent) 29%, #202c36);
+  --hix-blur: blur(6px) saturate(.88);
+  --hix-done: #5de2c5;
+  --hix-text: #202c36;
+  --hix-muted: #4f5861;
+  --hix-panel: rgb(255 251 242 / 68%);
+  --hix-danger: #ef4444;
+  --hix-space: 16px;
+  --hix-edge: clamp(12px, 3vw, 24px);
+  --hix-radius: 24px 22px 26px 20px;
+  --hix-depth: cubic-bezier(.2, .72, .26, 1);
+  --hix-layer-delay: 55ms;
+  --hix-object-shadow: inset 0 1px 1px #fff9, inset 0 -2px 4px #584a3520, 0 4px 8px #34302b25;
+  --hix-border: 1px solid rgb(255 255 255 / 64%);
+  --hix-shadow: inset 0 1px 2px #fff9, inset 0 -2px 5px #88785413, 0 8px 22px #17242c25;
+  --hix-enter: 300ms;
+  --hix-fade: 250ms;
+  --hix-hint: 200ms;
+  --hix-button: 150ms;
+  font-family: Pretendard, system-ui, sans-serif;
+}

@@ -1,0 +1,17 @@
+{
+  "triangles": 1202401,
+  "bytes": 7905725,
+  "previousCollisionRegion": [
+    [
+      -46,
+      1,
+      -50
+    ],
+    [
+      46,
+      21,
+      54
+    ]
+  ],
+  "method": "Copy exact existing model triangles outside former collision rectangle, ground-level obstacles only; no render model edit."
+}

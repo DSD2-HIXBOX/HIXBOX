@@ -1,0 +1,40 @@
+{
+  "triangles": 18954,
+  "reversedForSupportOnly": 10095,
+  "bytes": 206553,
+  "materials": [
+    {
+      "index": 39,
+      "name": "[Vegetation_Grass_Artificial]"
+    },
+    {
+      "index": 8,
+      "name": "[Stone Vein Gray]"
+    },
+    {
+      "index": 47,
+      "name": "[Vegetation Grass]"
+    },
+    {
+      "index": 18,
+      "name": "[Blacktop Old 01]"
+    },
+    {
+      "index": 97,
+      "name": "[Color M04]"
+    },
+    {
+      "index": 100,
+      "name": "[Asphalt New]"
+    },
+    {
+      "index": 94,
+      "name": "[Concrete Block 8x8 Gray]"
+    },
+    {
+      "index": 101,
+      "name": "Vegetation_Grass_Blue"
+    }
+  ],
+  "originalModelUnchanged": true
+}

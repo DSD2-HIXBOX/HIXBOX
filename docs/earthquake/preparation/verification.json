@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-08",
+  "branch": "earthquake",
+  "tests": 136,
+  "passed": 136,
+  "failed": 0,
+  "build": "passed",
+  "commonUiFilesUnchanged": 10,
+  "originalCharacterPngsUnchanged": 9,
+  "bags": 3,
+  "newModelAssets": 0,
+  "browser": {
+    "bagEquippedWithE": true,
+    "heldBagAndHandsVisible": true,
+    "timeoutContinuesEvacuation": true,
+    "bagRouteCorridor": true,
+    "shelterToERise": true,
+    "cameraHeightRecovered": true,
+    "armsRouteCorridor": true,
+    "specifiedCaptionsAndBrowserTtsState": true,
+    "step05Ready": true
+  },
+  "aiMode": "scripted-only",
+  "aiApiCalled": false,
+  "githubPush": false,
+  "limitations": [
+    "Existing moving-door safety clearance requires stepping back if standing in its sweep.",
+    "Blocked rise paths wait for retry rather than bypassing collision.",
+    "Hands reuse existing primitive geometry; no finger-level IK.",
+    "Device-specific audible voice quality not independently verified."
+  ]
+}

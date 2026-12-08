@@ -1,0 +1,67 @@
+HIXBOX earthquake 공통 UI 통합
+기준: common-ui fe040534db341c18c7f86b4b1faa5b19d6b7ad92
+작업 브랜치: earthquake. merge, checkout, commit, push 수행하지 않음.
+
+가져온 범위
+src/common-ui/ 10개 파일만 기준 커밋과 바이트 단위 동일하게 복사.
+common-ui의 index.html, src/explore/main.js 예시는 가져오지 않음.
+
+이번 수정 파일
+src/explore/main.js: 기존 실제 진입점에 설치, 게임 루프/일시 정지 연결,
+중복 위치 HUD/십자선/E 안내/하단 조작 안내를 공통 UI로 교체.
+기존 R키 재시작 유지. 모델/충돌/문 애니메이션 변경 없음.
+개발 서버의 Content-Encoding:gzip 자동 해제 응답을 중복 해제하지 않도록 로더 보완.
+src/input/PCInput.js: 공통 UI 일시 정지와 instruction 입력 잠금 때
+이동, 시점, E키, 자세 변경을 막음. 기존 마우스 잠금/드래그 대체 조작 유지.
+src/story/EarthquakeBasic.js: 개발 도구 동적 import; 중복 단계 알림 제거.
+src/story/EarthquakeDev.js: 기존 개발자 단계/감지 영역 패널을 분리.
+src/story/EarthquakeDoorPreview.js: 개발 전용 실제 시작 문 확인 이동 도구.
+src/story/EarthquakeCommonUI.js: 공통 UI, 실제 문 그룹, 이벤트 어댑터.
+src/story/EarthquakeUIBindings.js: 기존 단계 -> 미션/선택지 매핑.
+tests/earthquake-ui.test.js, tests/selection-outlines.test.js.
+docs/earthquake/common-ui/: 검증 기록과 화면.
+
+연결
+scenario=earthquake, 에이전트 이름=삐오.
+EarthquakeSession의 session_started, stage_changed, action,
+session_restarted, session_completed 이벤트를 구독해 미션/완료/피드백/경고/
+공통 UI 행동 기록에 전달. state/외부 ppeoEarthquake 인터페이스는 유지.
+정답/오답은 EarthquakeSession이 결정하며 UI는 결과를 표시만 함.
+시작 교실의 가까운 실제 출입문 door-20 두 문짝 피벗을 같은 group으로
+setDefaults에 등록. 두께 2.5, 발광 2.0 원본 기본값 유지.
+4단계는 시작 문, 6단계는 기존 흰색 외부 출입문을 setChoices로 교체.
+이외 단계는 선택지를 비우되 시작 문 기본값은 유지.
+거리 2.5m/가림 검사/열린 출입구 재조준은 기존 ExploreInteraction 그대로.
+E 실행과 안내 모두 selection.canInteract 및 기존 target.userData.canInteract 사용.
+엘리베이터 선택 시 기존 스토리의 오답 기록/실제 운행 거절 정책 유지.
+일시 정지 동안 시뮬레이션 dt=0, 스토리 update 생략, 눌린 키 초기화.
+
+미연결 또는 원래 미구현
+삐오 전용 이미지, 모델, 음성, 표정 리소스는 현재 활성 체험에서 확인되지 않아
+생성하거나 다른 에이전트로 대체하지 않음. 이름과 기존 판정 자막만 연결.
+기존 대피 방송은 삐오 음성이 아니므로 임의로 재사용하지 않음.
+공통 UI 샘플 경고음도 실제 지진 음원으로 연결하지 않음(시각 경고만).
+현재 상태 엔진에는 별점 평가 기준이 없어 evaluate/별점 결과 dialog를 연결하지 않음.
+종료 이벤트는 미션 완료와 기존 종료 단계 자막으로 연결하고 행동 기록은 유지.
+계단은 구역 진입 자동 판정이고 독립 E 상호작용 대상이 없어 새 클릭 대상을 만들지 않음.
+기존 책상 아래 진입 시 의자/가로대 충돌 문제는 본 UI 작업에서 변경하지 않음.
+전체 스토리 1~7 연속 실기 검증을 완료했다고 주장하지 않음.
+
+검증
+기존 전체 105개 테스트 통과. 추가 테두리 2개, 지진 UI 단계/선택지 통합 1개 통과.
+기존 스토리 테스트 6개도 추가 테스트와 함께 재실행 통과.
+npm run build 성공.
+배포 JS에 Dev Mode/개발자 단계 이동/감지 패널/문 확인 도구 문자열 없음.
+실제 진입점 브라우저 확인:
+- 조작 안내/체험 시작, 기존 지진 미션 1~3, 경고 표시
+- 실제 시작 문 실루엣/E 안내, E 열기/닫기
+- 3단계 문 열기 오답 1개 기록, 삐오 피드백 자막
+- 개발 도구로 4단계 설정 후 E 닫기/열기: 정답 1개 및 5단계 전환
+- 공통 일시 정지 메뉴
+verified-door.png는 개발 검증 중 실제 문/5단계/기존 정오답 기록 화면.
+
+실행
+npm run dev -> http://127.0.0.1:5173/
+개발 도구는 개발 서버 /?dev=1 에서만 생성됨.
+배포 확인은 dist를 제공하는 http://127.0.0.1:8080/ 사용.
+GitHub 업로드/웹 배포 수행하지 않음.

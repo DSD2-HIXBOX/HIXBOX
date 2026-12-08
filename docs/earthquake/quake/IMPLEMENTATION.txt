@@ -1,0 +1,116 @@
+STEP 02~03 — earthquake 브랜치 전용 로컬 구현
+
+실행: npm run dev:pio
+일반 화면: http://127.0.0.1:5173/
+개발자 화면: http://127.0.0.1:5173/?dev=1
+
+흐름
+INTRO 음성 종료 후 자유 행동 10초 → 지진 시작 → 0.35초 삐오 반응 →
+1.1초 상단 경고/지정 긴급 대사/공통 미션 표시 → 실제 오브젝트 E키 선택.
+지진 시작부터 활성 게임 시간 20초에 종료한다. 정답/오답/AI 대화로 시간을
+다시 세지 않는다. 일시정지/설정에서는 시계·애니메이션·효과음·음성을 멈춘다.
+STEP04 준비 상태에서 멈추며 후속 대피 스토리는 실행하지 않는다.
+
+선택
+- 책상: 실제 책상 상판/다리를 조준해 E. 원본 삼각형 충돌을 확인하며 낮은
+  보호 자세로 자동 이동한다. 도착 확인 후 정답 기록/기존 양팔 표현으로
+  머리 보호 및 가까운 실제 책상 다리 접점으로 한 손 잡기/미션 완료.
+- 교실 문, 책장, 창틀: 사용자 지정 오답 대사를 원문 그대로 사용한다.
+  기존 투명 면 무시 규칙을 유지하므로 투명 유리가 아니라 창틀을 조준한다.
+- 일반 E키 2.5m 거리/가림 raycast 및 공통 외곽선 설정을 재사용한다.
+  미리 정답·오답 색상을 구분하지 않는다. 피드백 중에는 다음 선택을 잠시
+  막고, 설명이 끝난 뒤 다시 선택할 수 있다. 게임오버/강제 재시작 없음.
+- INTRO부터 지진 종료까지 두 교실 문 앞에 보이지 않는 시나리오 장벽을
+  둔다. 실제 지진 종료 시 해제한다. 기존 문 모델/문 충돌은 변경하지 않는다.
+
+상태
+window.ppeoEarthquake.getState().quake:
+phase, elapsed, reacted, guidance, sheltered, pendingDesk, outcome,
+lastChoice, choices. 기존 position/lastAction/lastActionAt/correct/incorrect/
+zone_enter/zone_exit 기록도 유지한다.
+이벤트: quake_started → quake_reaction → quake_guidance → quake_choice /
+shelter_secured → quake_ended → step04_ready. 각 전환은 중복을 막는다.
+대피하지 못하면 outcome=incomplete와 보충 대사를 기록/표시한다.
+
+원본 모델 분석 및 보존
+원본은 사물 부품별 Mesh, 실행 모델은 재질/공간별 배치이다.
+prepare-quake-objects.mjs는 원본을 읽기만 하고 실행 모델의 삼각형 인덱스
+선택 목록을 만든다. 실행 시 해당 면을 기존 배치에서 빼서 독립 루트에
+정확히 한 번 옮긴다. 원래 POSITION/NORMAL/UV와 재질/텍스처 참조를 공유한다.
+24 책상 + 24 의자 + 원본 수납 책장 1그룹(2칸) + 책/바인더 5권 + 창문 1그룹.
+253,903개 삼각형. 새 학교 GLB/이미지/사물 모델은 생성하지 않았다.
+면 목록은 연속 구간으로 압축해 quake-objects.json 27,779바이트로 저장했다.
+분석: docs/earthquake/quake/object-analysis.json
+모델을 다시 배치/압축할 경우 다음 명령으로 목록을 다시 생성해야 한다:
+node scripts/explore/prepare-quake-objects.mjs
+
+충돌과 표현
+일반 이동의 기존 충돌은 유지한다. 기존 넓은 AABB 검사는 대각선 책상
+지지대 주변 공간을 지나치게 막는다. 자동 대피/책상에서 빠져나오는 구간에만
+기존 MeshCollider의 정밀 캡슐-삼각형 검사와 원본 데이터로 재검사한다.
+보호 자세 캡슐 높이 .32m, 반경 .15m, 눈높이 .26m는 게임의 낮은 자세용
+근사치이다. 원본 삼각형을 삭제하거나 벽/의자 충돌을 무시하지 않는다.
+엘리베이터가 감싼 충돌 래퍼/바닥 정책은 유지하고 삼각형 데이터만 별도로 참조한다.
+목표가 막히거나 경로 탐색이 7초 내 끝나지 않으면 성공으로 처리하지 않고
+재선택 안내를 한다. 좁은 자리에서는 책상 옆으로 이동하거나 다른 책상을 선택해야 한다.
+책상·의자는 수 mm의 시각 흔들림이며 기존 정적 충돌 위치는 유지한다.
+책은 원본 표지/내지 면을 함께 움직이는 운동학적 연출이다. 바닥 높이와
+회전된 크기에 맞춰 낙하를 멈춘다. 범용 강체 물리/책끼리 충돌/파손은 미구현.
+기존 HeadProtection 양팔을 재사용한다. 손가락별 정교한 잡기 IK는 없다.
+
+삐오/음성
+지진 시작 즉시 기존 AI 요청/마이크/일반 대사를 취소하고 기존 warn 모션과
+긴급 안내를 우선한다. 지정 대사와 행동 판정은 AI를 거치지 않는다.
+긴급 대사/피드백이 끝나면 V키로 안전 질문을 받을 수 있다.
+한국어 안전 키워드 및 프롬프트 우회 문구 필터로 모호하거나 무관한 질문은
+고정 안전 행동 안내로 돌린다(의미를 완전히 이해하는 분류기는 아님).
+AI에는 현재 단계/위치/마지막 행동/지진 상태/실제 행동 결과를 전달한다.
+일반 질문의 로컬 안내는 실제 AI 응답으로 표시하지 않는다.
+서버 ANTHROPIC_API_KEY가 없으므로 실제 AI 답변은 검증하지 못했다.
+브라우저 마이크 listening 진입을 확인했으나 실제 사람 음성 인식/AI 응답/
+사용자 스피커에서의 음질은 추가 현장 확인이 필요하다.
+진동/사물 흔들림/경고음은 기존 StoryAudio 절차적 합성음을 재사용한다.
+설정 음량을 반영하며 재시작은 예약된 경고음도 취소한다.
+
+개발자 검증
+STEP02/STEP03 재실행, 흔들림 종료 건너뛰기, INTRO 재실행/건너뛰기.
+검증 시점 버튼은 안전한 교실 위치에서 실제 사물을 조준만 한다.
+선택 판정은 별도 버튼으로 우회하지 않고 실제 E키/기존 가림 검사로 수행한다.
+개발자 모듈은 import.meta.env.DEV 조건으로만 포함되며 배포 빌드에는 없다.
+실제 화면에서 책상 정답, 창틀/책장/문 오답, 오답 후 재선택, 미완료 종료,
+정답 후 completed 종료, 일시정지 1.5초간 시각 동일, 마이크 listening,
+무관한 질문의 고정 안내를 확인했다.
+
+수정 파일
+src/explore/main.js
+src/input/PCInput.js
+src/agents/pio/index.js
+src/story/EarthquakeSession.js
+src/story/EarthquakeBasic.js
+src/story/EarthquakeIntro.js
+src/story/EarthquakeCommonUI.js
+src/story/EarthquakeDev.js
+src/story/EarthquakeDoorPreview.js
+src/story/PioBridge.js
+src/story/PioUIChannel.js
+src/story/HeadProtection.js
+src/story/StoryAudio.js
+신규: src/story/EarthquakeQuake.js, QuakeEffects.js, QuakeCover.js, QuakeSafetyPolicy.js
+신규: scripts/explore/prepare-quake-objects.mjs
+신규: public/models/explore/quake-objects.json
+신규: tests/quake-story.test.js
+신규: docs/earthquake/quake/ 분석/검증 기록
+
+GitHub 커밋/푸시/배포는 하지 않았다. main 및 다른 작업 브랜치는 건드리지 않았다.
+
+최종 보완 (2026-12-07)
+- 정밀 대피 이동에서 X→Z 순서로 모서리에 막히면 Z→X 순서도 같은 충돌
+  검사로 확인한다. 진입 경로를 되짚어 나오는 회귀 검사 통과.
+- 개발자 재실행은 이미 진행 중인 지진의 elapsed/선택/미션도 초기화한다.
+- 스토리 타이머는 실제 활성 경과 시간을 사용하며 이동 물리의 프레임 상한과
+  분리했다. 저프레임에서도 지진은 활성 시간 20초 후 종료한다.
+- 실제 화면에서 종료 후 문을 열고 일반 자세로 복도(corridor-1, x=40.1022)
+  진입 확인. 보호 자세는 C키로 일어나 기존 조작을 계속한다.
+- 공통 UI 10개 파일은 fe040534 원본과 바이트 단위 일치한다.
+
+최종 결과: 전체 테스트 130개 통과/실패 0개, 최종 빌드 성공.

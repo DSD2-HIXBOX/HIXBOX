@@ -1,0 +1,138 @@
+HIXBOX 삐오 연결 기록
+작업 브랜치: earthquake / GitHub 커밋·푸시·브랜치 병합 없음
+
+분석 입력
+agents/ppio/pio-agent 압축 해제본 전체 구조(source-inventory.txt), README.md,
+HIXBOX_INTEGRATION_GUIDE.md, examples/hixbox-bridge.example.js를 확인했다.
+별도 pio-agent-hixbox.zip 파일은 Desktop/Downloads에서 발견되지 않아
+ZIP 자체의 압축 목록 대조 대신 사용자가 넣은 압축 해제본을 사용했다.
+실제 게임 진입점은 src/explore/main.js, 공통 UI 어댑터는
+src/story/EarthquakeCommonUI.js, 상태 엔진은 EarthquakeSession.js이다.
+예시의 가상 ui.showDialogue 등의 API를 그대로 쓰지 않고 실제 ui.speak에 연결했다.
+
+연결한 기능
+- 기존 PNG 9장(1,940,615 bytes)으로 원본 PioCharacter를 2D DOM 레이어에 표시.
+- 원본 PioCharacter.js / pio.css / motion-config.js / sprite-manifest.js 그대로 유지.
+  소스·PNG의 바이트 일치를 자동 검증했다. 그림을 새로 생성하거나 수정하지 않았다.
+- 체험 시작 조작 안내를 닫으면 삐오가 등장. 홈으로 나갈 때 퇴장.
+- 등장/퇴장, greet(인사·손 흔들기), moveTo/goHome(16방향 이동), warn 경고 모션.
+- 캐릭터 interactive=false, mouseFollow=false. 캔버스 클릭/시점 드래그를 가로채지 않는다.
+- Pio의 subtitle/subtitleend/speechstart/speechend를 공통 UI 단일 대화창에 연결.
+  공통 UI가 TTS를 다시 시작하지 않으며, 이전 대사의 종료가 새 자막을 지우지 않는다.
+  음성 파형은 실제 speechstart에서 켜고 speechend에서 끈다.
+- 기존 판정 피드백 대사를 Pio.say로 전달한다. UI의 아이콘 피드백과 원본 warn 모션을 사용.
+- 브라우저 한국어 TTS / 브라우저 STT를 사용한다. V키는 한 마디 듣기 요청.
+  실제 음성 인식 확정 결과는 기존 notice와 개발 도구에 표시한다.
+- 기존 공통 UI 음량 설정을 브라우저 TTS 설정에 전달한다.
+- 일시 정지/초기화/홈 이동 때 음성·마이크를 중단하고 자막을 정리한다.
+- 기존 HIXBOX 단계·행동·구역 이벤트를 단방향으로 Pio에 전달한다.
+  setStage와 reportAction은 speak:false, notifyActivity로 이동/조작을 전달한다.
+  ZIP의 7단계 시나리오 대신 현재 HIXBOX 상태를 custom stage로 전달한다.
+  새 스토리, 미션, 정오답 기준, 카메라 효과를 추가하지 않았다.
+- AI의 응답은 say/motion/nudges만 읽고, 게임 단계 변경 함수를 연결하지 않았다.
+  자동 idle 발화는 기본 비활성화. AI를 시험하려면 명시적으로 질문한다.
+- AI 키가 없어도 지정 대사, 자막, 모션은 동작할 수 있도록 분리했다.
+  mock AI를 실제 AI처럼 표시하지 않는다. 테스트용 가짜 AI를 게임에 연결하지 않았다.
+
+주요 추가·수정 파일
+src/agents/pio/                  삐오 본체/제공자 복사본
+public/agents/ppio/              실행에 필요한 원본 PNG 9장
+src/story/PioBridge.js           상태·음성·마이크·스토리 단방향 연결
+src/story/PioUIChannel.js        공통 자막 및 음성 상태 어댑터
+src/story/PioDev.js              개발 전용 테스트 패널
+src/story/EarthquakeCommonUI.js  기존 UI에 삐오 생명주기/피드백 연결
+src/explore/main.js              실제 진입점에서 비동기 초기화
+server/pio/pio-api.mjs           원본 API 로직(프롬프트 import 경로만 변경)
+server/pio-server.mjs            API 서버 + 선택적으로 dist 제공
+scripts/dev-pio.mjs              개발 서버/API 서버 함께 실행
+package.json                    dev:pio / pio:server / preview:pio / check:pio
+vite.config.js                  API 프록시, 빌드 PNG 복사
+vite.pages.config.js            기존 정적 패키지에도 PNG 포함
+.env.example                    키가 비어 있는 설정 예시
+ tests/pio-integration.test.js   새 연결 테스트
+ docs/earthquake/pio/            원본 해시/구조/검증 기록
+
+활성 복사본의 index.js 적응 사항
+- 원본 상대 assetBase 기본값을 HIXBOX 공개 경로로 변경(Vite에서 경로 경고 방지).
+- TTS 실패(error)도 TTS 미지원(no-tts)과 같이 읽을 시간 동안 자막 유지.
+캐릭터 외형·모션 구현은 변경하지 않았다. 원본 agents/ppio/pio-agent는 수정하지 않았다.
+공통 UI src/common-ui/ 10개 파일은 기준 커밋 fe040534와 동일하다.
+기존 학교 GLB/텍스처/충돌/문 및 계단 로직에는 새 변경을 가하지 않았다.
+이전부터 있던 미커밋 지진 작업도 보존했다.
+
+실행 및 확인
+프로젝트 루트에서 npm run dev:pio
+  학교/개발 도구: http://127.0.0.1:5173/?dev=1
+  일반 화면: http://127.0.0.1:5173/
+  API 서버: http://127.0.0.1:8787/api/pio/health
+시작하기 → 체험 시작 후 기존 개발자 패널의 '삐오 연결 테스트'를 사용한다.
+- 삐오 등장 / 삐오 퇴장
+- 인사 · 손 흔들기 / 이동 애니메이션 / 경고 모션
+- 지정 대사 말하기 / 말하기 중지
+- 마이크 한 마디 듣기 / 마이크 끄기
+- AI 연결 상태 확인 / AI 질문 보내기
+캐릭터·API 상태, 실제 응답 확인 여부, 마이크 지원 여부, 인식 텍스트를 표시한다.
+마이크는 지원 브라우저에서 사용자가 직접 허용해야 한다. 자동으로 켜지지 않는다.
+Chrome/Edge 등 실제 브라우저에서 한국어 음성/마이크 확인이 필요하다.
+개발 도구는 import.meta.env.DEV와 dev=1 조건을 모두 만족할 때만 로드된다.
+
+배포 빌드 로컬 확인
+npm run build
+npm run preview:pio
+  http://127.0.0.1:8080/ (포트가 이미 사용 중이면 기존 서버를 먼저 종료)
+정적 HTTP 서버만 쓰면 AI API는 연결되지 않는다.
+별도 API 서버를 사용한다면 VITE_PIO_API_BASE에 API 경로를 설정해 다시 빌드하고,
+서버 PIO_ALLOWED_ORIGINS에 사이트의 실제 출처를 등록한다.
+웹사이트를 배포하지는 않았다.
+
+API 설정
+프로젝트 .env.example을 참고해 프로젝트 루트의 .env에 실제 값을 설정한다.
+ANTHROPIC_API_KEY=<실제 키, 서버 전용>
+PIO_MODEL=claude-haiku-5-5
+키를 설정한 뒤 dev:pio 또는 pio:server를 다시 실행한다.
+.env는 기존 .gitignore에 의해 제외된다. VITE_ 접두사 변수에 API 키를 넣으면 안 된다.
+키는 브라우저에 전달하지 않는다. 서버는 API 전용 모드이거나 dist만 제공한다.
+상태 확인 요청은 키 유무만 표시하고 실제 연결 성공을 의미하지 않는다.
+configured-unverified = 키 설정됨, 실제 응답 미확인
+verified-response = 실제 Claude 응답을 읽은 뒤에만 표시
+no-api-key = 키 없음, AI 대화 불가
+server-unavailable / request-failed = 연결 또는 요청 실패
+실제 실행 중 서버와 Vite 프록시 모두 ai:false, connection:unverified를 확인했다.
+지정 대사 say()로는 verified 상태가 되지 않는다.
+
+모델명 근거
+https://platform.claude.com/docs/en/models/overview
+공식 모델 표에서 Claude Haiku 5.5의 Claude API ID가 claude-haiku-5-5임을 확인했다.
+현재 계정에서 사용 가능한지, 결제/권한/응답 품질은 실제 키가 있어야 확인할 수 있다.
+
+전용 목소리 연결 준비
+window.hixboxPio.pio.setTTS(customProvider) 또는 ttsHttp 제공자 사용 가능.
+server/pio/pio-api.mjs의 synthesizeSpeech는 원본처럼 아직 501을 반환한다.
+PIO_TTS_API_KEY / PIO_TTS_VOICE_ID는 서비스 선정 후 연결할 자리다.
+브라우저 내장 음성은 원본 claude.ai 전용 목소리나 삐오 전용 녹음 음성이 아니다.
+
+후속 스토리 API
+window.hixboxPio.pio.setStage(stage, {speak:false})
+window.hixboxPio.pio.reportAction(action, {speak:false})
+window.hixboxPio.say(text, {motion:'warn'})
+window.hixboxPio.notifyActivity()
+window.hixboxPio.ask(text)       질문 직전에 실제 HIXBOX 상태를 동기화
+window.hixboxPio.getState()      실제 연결·음성·마이크·모션 상태
+이 API는 게임 스토리를 변경하지 않는다. 기존 window.ppeoEarthquake는 유지한다.
+
+검증 결과 / 한계
+- npm test: 전체 113개 통과(신규 연결 테스트 5개 포함).
+- 이후 마이크 흐름 테스트 1개 추가; 삐오 연결 테스트 총 6개 재실행 모두 통과.
+- 원본 모듈 npm run check:pio: 전 항목 통과.
+- npm run build: 성공.
+- PNG 9개 및 캐릭터·모션·CSS 원본 바이트 일치 확인.
+- 공통 UI 원본 10개 파일 변경 없음 확인.
+- 배포 JS에 삐오 테스트/기존 개발 패널 문자열이 없는 것 확인.
+- 실제 HTTP로 배포 HTML, PNG 9개, API health 200 및 .env 404 확인.
+- 로컬 API와 Vite 프록시 모두 키 없음 응답 확인.
+- 자동 테스트의 STT/TTS 흐름은 가짜 제공자/이벤트로 검사했다.
+- 브라우저 자동화 도구가 시작되지 않아 실제 학교 위 시각/모션 검증은 미완료.
+  도구 시작 오류: failed to start Node runtime: No such file or directory.
+- 실제 마이크 장치/권한 승인/한국어 인식/스피커 재생은 미검증.
+- API 키가 없어 실제 Claude 대화·대답 품질·발화 지연은 미검증.
+- 표정 변경, 3D 삐오, 전용 목소리, 3D 경로 안내는 원본에 없어 구현하지 않았다.

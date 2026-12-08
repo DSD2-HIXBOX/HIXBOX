@@ -1,0 +1,5 @@
+// Surveyed original west entrance: two independent authored hinged doors.
+export const EXIT_PATH=Object.freeze([[33.2,2.6996,23.5],[33.2,2.6996,24.5],[30.6,2.6996,24.5],[30.6,2.6996,23.517]]);
+export const EXIT_LANES=Object.freeze([{inner:'exit-7',outer:'exit-8',z:23.517},{inner:'exit-6',outer:'exit-9',z:20.05}]);
+export const isWestForecourt=p=>p.x>=16&&p.x<25.72&&p.z>=18&&p.z<=26&&p.y>=1&&p.y<3.2;
+export function crossedOuterExit(previous,current,doors){if(!previous)return null;for(const d of doors){if(d.progress<.1)continue;const c=d.config,x=(c.min[0]+c.max[0])/2,z=(c.min[2]+c.max[2])/2;let a,b,along;if(['exit-8','exit-9'].includes(d.id)){a=previous.x-(x-.3);b=current.x-(x-.3);along=current.z>=c.min[2]+.18&&current.z<=c.max[2]-.18;}else if(['exit-3','exit-4'].includes(d.id)){a=(x+.3)-previous.x;b=(x+.3)-current.x;along=current.z>=c.min[2]+.18&&current.z<=c.max[2]-.18;}else if(d.id==='exit-5'){a=previous.z-(z-.3);b=current.z-(z-.3);along=current.x>=c.min[0]+.18&&current.x<=c.max[0]-.18;}else continue;if(a>=0&&b<0&&along&&Math.abs(current.y-d.floor)<.5&&Math.hypot(current.x-previous.x,current.z-previous.z)<.5)return d.id;}return null;}

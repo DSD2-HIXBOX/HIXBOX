@@ -1,0 +1,23 @@
+{
+  "branch": "earthquake",
+  "uploaded": false,
+  "testsPassed": 105,
+  "build": "passed",
+  "continuousRoute": "2F classroom -> corridor -> south stairs -> 1F hall -> both white exit doors -> original outdoor steps -> playground -> safe zone",
+  "browserWalk": "west exit porch to playground and safe zone using WASD",
+  "browserFinish": [
+    -10.99042,
+    1.5455568,
+    4.98886
+  ],
+  "browserStage": 7,
+  "preserved": [
+    "render GLB",
+    "textures",
+    "original collision binary",
+    "bag placement",
+    "zone definitions"
+  ],
+  "addedSupportBytes": 206553,
+  "addedBoundaryBytes": 7905725
+}

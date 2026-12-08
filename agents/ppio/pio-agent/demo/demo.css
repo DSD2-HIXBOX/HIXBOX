@@ -1,0 +1,69 @@
+/* 데모 화면 전용 스타일(삐오 모듈과 무관). 실제 프로젝트에는 가져가지 않아도 됨 */
+:root {
+  --ink: #2B2623;
+  --ink-soft: #6F6862;
+  --paper: #FFFFFF;
+  --felt: #F1EEEA;
+  --felt-deep: #E0DAD3;
+  --helmet: #F7BE2F;
+  --lamp: #F5841F;
+  --font: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font-family: var(--font); color: var(--ink); background: #DCE6EA; overflow: hidden; }
+
+.scene {
+  position: fixed; inset: 0 320px 0 0;
+  background: linear-gradient(#CFE0E8 0 58%, #B9AE9E 58% 100%);
+  display: grid; place-items: start center;
+}
+.scene span { margin-top: 18vh; color: rgba(43, 38, 35, 0.35); font-size: 1.1rem; letter-spacing: 0.08em; }
+
+.status {
+  position: fixed; top: 12px; left: 12px; z-index: 30;
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  max-width: calc(100vw - 350px);
+}
+.status strong { margin-right: 4px; }
+.chip { background: var(--paper); border-radius: 999px; padding: 4px 12px; font-size: 0.85rem; }
+
+.subtitle {
+  position: fixed; left: calc((100vw - 320px) / 2); bottom: 22px; transform: translateX(-50%); z-index: 30;
+  width: min(640px, calc(100vw - 360px));
+  background: rgba(30, 27, 25, 0.86); color: #fff; border-radius: 14px; padding: 14px 18px;
+  font-size: 1.15rem; line-height: 1.5; word-break: keep-all;
+}
+.subtitle .who { color: var(--helmet); font-weight: 700; margin-right: 10px; }
+.subtitle.waiting .text { opacity: 0.6; letter-spacing: 0.2em; }
+[hidden] { display: none !important; }
+
+.panel {
+  position: fixed; top: 0; right: 0; bottom: 0; width: 320px; z-index: 40;
+  background: var(--paper); padding: 14px 16px 24px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.panel h2 { margin: 0 0 6px; font-size: 0.82rem; font-weight: 700; color: var(--ink-soft); }
+.panel .row { display: flex; flex-wrap: wrap; gap: 6px; }
+.panel button, .panel select, .panel input:not([type]) {
+  font: inherit; font-size: 0.9rem; color: var(--ink);
+  border: 1px solid var(--felt-deep); border-radius: 8px; background: var(--felt); padding: 7px 10px; min-height: 36px;
+}
+.panel button { cursor: pointer; }
+.panel button:hover { background: var(--felt-deep); }
+.panel button[aria-pressed="true"] { background: var(--helmet); border-color: #D99F17; }
+.panel button:focus-visible, .panel select:focus-visible, .panel input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.panel select { width: 100%; margin-bottom: 6px; }
+.panel input:not([type]) { flex: 1; min-width: 0; background: var(--paper); }
+.check, .slider { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; margin-top: 8px; }
+.slider input { flex: 1; }
+.heard { margin: 6px 0 0; min-height: 1.3em; font-size: 0.85rem; color: var(--ink-soft); }
+.log { margin: 0; padding-left: 0; list-style: none; font: 0.76rem/1.5 ui-monospace, "SF Mono", Consolas, monospace; color: var(--ink-soft); }
+.log li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 760px) {
+  .scene { inset: 0 0 46vh 0; }
+  .panel { top: auto; left: 0; width: auto; height: 46vh; }
+  .status { max-width: calc(100vw - 24px); }
+  .subtitle { left: 50%; bottom: calc(46vh + 12px); width: calc(100vw - 24px); }
+}

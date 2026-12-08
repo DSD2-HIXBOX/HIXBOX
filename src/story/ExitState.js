@@ -1,0 +1,10 @@
+export function createExitState(enabled=false){return {enabled,phase:'inactive',elapsed:0,timedOut:false,openedDoors:[],obstaclesAvoided:[],exited:false,exitDoor:null,step07Ready:false};}
+export const exitMethods={
+ beginExit(){const e=this.state.exit;if(!e.enabled||e.phase!=='inactive'||!this.state.route.floorReached)return false;e.phase='active';this.state.stage=6;this.state.stageName='학교 건물 밖으로 대피';this.state.stageElapsed=0;this.state.shaking=false;this.emit('exit_started');return true;},
+ recordExit(action,detail={},result='neutral'){const record={action,detail,timestamp:this.now(),stage:6,result};this.state.lastAction=action;this.state.lastActionAt=record.timestamp;if(result==='correct')this.state.correct.push(record);this.emit('exit_action',record);},
+ exitDoorAction(id,open){const e=this.state.exit;if(e.phase!=='active')return;if(open&&!e.openedDoors.includes(id))e.openedDoors.push(id);this.recordExit(open?'exit_door_opened':'exit_door_closed',{doorId:id});},
+ avoidExitObstacle(id){const e=this.state.exit;if(e.phase!=='active'||e.obstaclesAvoided.includes(id))return false;e.obstaclesAvoided.push(id);this.recordExit('exit_obstacle_passed',{id});return true;},
+ finishExit(doorId){const e=this.state.exit;if(e.phase!=='active')return false;e.phase='complete';e.exited=true;e.exitDoor=doorId;e.step07Ready=true;this.state.stage=7;this.state.stageName='STEP 07 준비';this.state.stageElapsed=0;this.state.outside=true;this.recordExit('building_exited',{doorId,bagId:this.state.preparation.bagId,headProtection:this.state.preparation.headProtection,timedOut:e.timedOut},'correct');this.emit('exit_completed',{doorId});this.emit('step07_ready');return true;},
+ updateExit(dt){const e=this.state.exit;if(!e.enabled||e.phase==='inactive')return false;if(e.phase==='complete')return true;e.elapsed+=dt;if(e.elapsed>=30&&!e.timedOut){e.timedOut=true;this.recordExit('exit_timeout');this.emit('exit_timeout');}return true;},
+ debugExitTimeout(){if(!this.development)throw Error('Developer mode required');if(this.state.exit.phase==='active'){this.state.exit.elapsed=30;this.updateExit(0);}}
+};

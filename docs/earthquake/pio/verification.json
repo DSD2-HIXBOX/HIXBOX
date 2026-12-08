@@ -1,0 +1,18 @@
+{
+  "branch": "earthquake",
+  "commonUiFilesUnchanged": 10,
+  "originalCharacterCodeUnchanged": [
+    "PioCharacter.js",
+    "pio.css",
+    "motion-config.js",
+    "sprite-manifest.js"
+  ],
+  "sprites": 9,
+  "spriteBytes": 1940615,
+  "productionDevToolsExcluded": true,
+  "apiKeyConfigured": false,
+  "liveClaudeVerified": false,
+  "browserVisualVerified": false,
+  "physicalMicrophoneVerified": false,
+  "physicalSpeakerVerified": false
+}

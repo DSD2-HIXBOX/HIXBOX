@@ -24,3 +24,6 @@ public/models/explore/repaired-source.glb
 docs/unified-build-report.json
 docs/explore/v1.6/compression-options.json
 docs/explore/v1.6/source-package.json
+
+# Local absolute-path shortcut; not a project asset
+/public/public

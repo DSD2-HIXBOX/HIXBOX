@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>삐오 연결 데모</title>
+<link rel="stylesheet" href="./demo.css">
+</head>
+<body>
+<!-- 실제 프로젝트에서는 이 자리에 3D 캔버스가 있음 -->
+<div class="scene" id="scene" aria-hidden="true"><span>3D 화면이 들어갈 자리</span></div>
+
+<header class="status" data-pio-ignore>
+  <strong>삐오 연결 데모</strong>
+  <span id="stPhase" class="chip">상태: idle</span>
+  <span id="stStage" class="chip">단계: 없음</span>
+  <span id="stMic" class="chip">마이크: 꺼짐</span>
+  <span id="stAI" class="chip">AI: 확인 중</span>
+</header>
+
+<!-- 바깥 프로젝트의 공통 대화창을 흉내 낸 자막 칸. 삐오 모듈 밖에 있음 -->
+<div class="subtitle" id="subtitle" aria-live="polite" hidden>
+  <span class="who">삐오</span>
+  <span class="text" id="subtitleText"></span>
+</div>
+
+<aside class="panel" data-pio-ignore>
+  <section>
+    <h2>등장·퇴장</h2>
+    <div class="row">
+      <button id="btnEnter">등장</button>
+      <button id="btnEnterRun">달려서 등장</button>
+      <button id="btnExit">퇴장</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>스토리 단계 전달</h2>
+    <select id="selStage" aria-label="스토리 단계"></select>
+    <div class="row" id="rowActions"></div>
+  </section>
+
+  <section>
+    <h2>지정된 대사 말하기</h2>
+    <div class="row"><input id="inSay" value="안녕, 나는 삐오야." aria-label="지정된 대사"><button id="btnSay">말하기</button></div>
+  </section>
+
+  <section>
+    <h2>대화</h2>
+    <div class="row"><input id="inAsk" placeholder="삐오에게 할 말" aria-label="삐오에게 할 말"><button id="btnAsk">보내기</button></div>
+    <div class="row">
+      <button id="btnMic" aria-pressed="false">마이크 켜기(계속 듣기)</button>
+      <button id="btnMicOnce">한 마디 듣기</button>
+    </div>
+    <p class="heard" id="heard"></p>
+  </section>
+
+  <section>
+    <h2>모션·이동</h2>
+    <div class="row">
+      <button data-anim="greet">인사</button>
+      <button data-anim="warn">경고</button>
+      <button data-anim="bounce">통통</button>
+      <button id="btnHome">제자리로</button>
+    </div>
+    <label class="check"><input type="checkbox" id="chkFollow"> 빈 곳을 누르면 달려가기</label>
+  </section>
+
+  <section>
+    <h2>목소리(브라우저 내장)</h2>
+    <select id="selVoice" aria-label="목소리"></select>
+    <label class="slider">빠르기 <input type="range" id="rngRate" min="0.7" max="1.5" step="0.05" value="1.05"></label>
+    <label class="slider">높낮이 <input type="range" id="rngPitch" min="0.5" max="2" step="0.05" value="1.15"></label>
+  </section>
+
+  <section>
+    <h2>중단·초기화</h2>
+    <div class="row"><button id="btnStop">말 멈추기</button><button id="btnReset">대화 초기화</button></div>
+  </section>
+
+  <section>
+    <h2>이벤트 기록</h2>
+    <ol class="log" id="log"></ol>
+  </section>
+</aside>
+
+<script type="module" src="./demo.js"></script>
+</body>
+</html>

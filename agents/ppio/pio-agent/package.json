@@ -1,0 +1,23 @@
+{
+  "name": "pio-agent",
+  "version": "1.0.0",
+  "description": "지진 재난안전 체험용 AI 캐릭터 삐오 — 캐릭터, AI 대화, 음성 인식, 음성 출력, 연결용 서버",
+  "private": true,
+  "type": "module",
+  "main": "src/pio/index.js",
+  "exports": {
+    ".": "./src/pio/index.js",
+    "./pio.css": "./src/pio/pio.css",
+    "./prompt": "./src/pio/prompt.js",
+    "./server": "./server/pio-api.mjs"
+  },
+  "scripts": {
+    "start": "node server/server.mjs",
+    "check": "node scripts/check.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

@@ -1,0 +1,17 @@
+{
+  "branch": "earthquake",
+  "uploaded": false,
+  "testsPassed": 101,
+  "build": "passed",
+  "browserChecks": [
+    "automatic 1-to-3 progression",
+    "developer skip to 4",
+    "readiness judged correct and stage 5",
+    "crouch input recorded",
+    "zone visualization",
+    "exterior walking and camera rotation after brick depth correction"
+  ],
+  "fullPlaythrough": "not completed: original furniture collision blocks under-desk entry",
+  "mainAndOtherBranchRefsUnchanged": true,
+  "originalModelAndCollisionHashes": "preservation-check.json"
+}

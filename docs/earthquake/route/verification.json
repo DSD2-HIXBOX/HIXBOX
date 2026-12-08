@@ -1,0 +1,40 @@
+{
+  "branch": "earthquake",
+  "uploaded": false,
+  "tests": {
+    "total": 151,
+    "passed": 151,
+    "failed": 0,
+    "log": "/private/tmp/central-final-tests.log"
+  },
+  "build": "passed",
+  "devControlsInProduction": false,
+  "browser": {
+    "mission03": true,
+    "windowWrongThenSafeE": true,
+    "automaticSafeAreaMove": true,
+    "aftershockPausedAtSeconds": 0.2828,
+    "elevatorActualButtonBlocked": true,
+    "stairAutoArrival": [
+      35.927596,
+      2.6996,
+      23.499987
+    ],
+    "step06ReadyOnly": true,
+    "timeoutContinues": true,
+    "consoleErrors": [],
+    "frontDoorWait": true,
+    "frontDoorActualE": true,
+    "corridorJoin": true,
+    "centralApproachWalked": true,
+    "controlsRestored": true,
+    "descentSpeechDuringMotion": true,
+    "separateDescentHint": false
+  },
+  "knownLimitations": [
+    "falling props are shared original book instances with kinematic animation",
+    "TTS playback/caption state tested; device listening quality needs user confirmation"
+  ],
+  "preview": "http://127.0.0.1:5173/",
+  "latestReport": "central-stairs-fix.txt"
+}

@@ -1,0 +1,38 @@
+{
+  "spin-body.png": {
+    "bytes": 1023018,
+    "sha256": "12236cccaeabdac8f43eb4a523dff529a9486433faaf4558d804cc8bdfc2f584"
+  },
+  "body-front.png": {
+    "bytes": 410281,
+    "sha256": "85b73d79c4ba760d674513628be5d2745ed8f31a76cad12a209ff137a226558f"
+  },
+  "spin-leg-a.png": {
+    "bytes": 64046,
+    "sha256": "0ed50178b9ab54313ca3d26d3bd64649eed9e365666730dfbc416563455f9ffe"
+  },
+  "spin-leg-b.png": {
+    "bytes": 59166,
+    "sha256": "47b56a71221f11187b37cb8e6109ff681ca553c4611b42ec4f0e94ac975aee82"
+  },
+  "arm-left.png": {
+    "bytes": 110772,
+    "sha256": "db572884c4a0c871a285a278f85381ee4dc7bee27be6165831c752c32dc28a11"
+  },
+  "arm-right.png": {
+    "bytes": 111350,
+    "sha256": "792dd46d2947c7c073ed2aa54d63725199171f01d78db925e0bfec3f80e6f480"
+  },
+  "spin-arm-left.png": {
+    "bytes": 26308,
+    "sha256": "fb0b74124b6502dae1b1343163910d084bf5e00bb3bcb10a4247faf75ff0d5a9"
+  },
+  "spin-arm-front.png": {
+    "bytes": 110315,
+    "sha256": "8a72db0776ab4620930cbf0e7e694c2b40c841c25df90689b5d93648b27d7e72"
+  },
+  "spin-arm-right.png": {
+    "bytes": 25359,
+    "sha256": "f84724a99e6ae5df366c37a035f13a5fec41bb9de5a35439b4601aa7681377b4"
+  }
+}

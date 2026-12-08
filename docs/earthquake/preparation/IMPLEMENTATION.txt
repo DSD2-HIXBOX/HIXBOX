@@ -1,0 +1,95 @@
+STEP 04 — 흔들림 종료 및 대피 준비 (earthquake / 2026-12-08)
+
+실행: npm run dev:pio
+일반: http://127.0.0.1:5173/
+개발자: http://127.0.0.1:5173/?dev=1
+GitHub 커밋/푸시/배포 없음. 다른 브랜치 수정/병합 없음.
+
+흐름
+- 지진 20초 중 마지막 2.5초에 화면·사물·진동/흔들림 소리를 함께 감쇠한다.
+- 지진 종료 후 긴급 경고를 숨기고 지정 안내를 기본 한국어 TTS와 공통 자막으로
+  재생한다. 기존 STEP03 완료/실패 대사가 STEP04 대사와 중복되지 않게 연결했다.
+- 대피 성공자는 안내 종료 후 E키로 일어난다. 책상 아래 진입할 때 기록한 실제
+  경로를 정밀 충돌 검사로 되짚고, 서 있을 공간을 확인한 지점에서 눈높이를
+  부드럽게 1.6m로 복귀한다. 상판/의자/벽을 통과하거나 순간이동하지 않는다.
+- 미대피자는 E키 일어나기를 생략한다.
+- 일어나기 완료(미대피자는 안내 종료) 시 미션 2를 활성화하고 교실 이탈 제한을
+  해제한다. 타이머는 이 시점부터 활성 경과 20초이며 화면에는 표시하지 않는다.
+- 시간 초과 안내는 한 번만 재생하며 이후에도 대피를 허용한다.
+- 실제 corridor-1 진입을 감지하면 완료 체크 및 지정 도착 대사를 표시하고
+  STEP05 준비 상태에서 멈춘다. 계단 선택 등 STEP05 이후 스토리는 추가하지 않았다.
+
+중앙 상태 및 이벤트
+window.ppeoEarthquake.getState().preparation:
+enabled, phase, elapsed, requiresRise, stood, bagId, headProtection,
+timedOut, noBagPrompted, corridorReached, step05Ready, missionStarted
+phase: inactive → briefing → await-rise/rising(대피 성공자만) → active → complete
+이벤트: preparation_started, preparation_briefed, rise_requested, rise_completed,
+preparation_active, bag_equipped, unbagged_evacuation, preparation_timeout,
+preparation_completed, step05_ready, preparation_action.
+가방/머리 보호/시간 초과/복도 도착을 타임스탬프와 함께 기록한다.
+일시정지/설정 중에는 타이머·이동·음성이 정지한다. 재시작은 상태/가방/손/
+대화 큐/미션/시점/교실 문/사물/효과음을 초기화한다. 중복 완료/장착을 막는다.
+
+가방과 손 분석/재사용
+원본 bag.glb: 19 nodes / 8 meshes / 3 materials / 이미지 0 / 애니메이션 0.
+기존 가방 1개에 동일 모델을 공유하는 복제 2개를 추가해 총 3개를 제공한다.
+추가 위치는 (33,-5.8), (37.1,-9), 기존 위치는 (35.3,-7.35); 바닥 5.7496m.
+원본 geometry/material/색상/비율은 유지한다. 각 가방 높이는 기존 .42m.
+새 GLB/이미지/목소리 리소스는 만들지 않았다.
+기존 E키 2.5m 거리 및 가림 raycast를 그대로 사용한다. 가방이 책상에 가려져
+있다면 선택되지 않으며 보이는 쪽으로 접근해야 한다. 공통 실루엣 기본 설정을 쓴다.
+장착 시 해당 바닥 가방만 숨기고 대상 목록/가림 목록에서 제거한다.
+동일 원본을 재사용한 머리 위 가방(.30m)과 기존 HeadProtection 손을 표시한다.
+중앙 시야를 열어 두고 상단에 가방 일부, 양옆에 팔이 보이도록 배치했다.
+다른 가방을 중복 장착할 수 없다. 재시작하면 모든 바닥 가방을 복구한다.
+가방 없이도 팔 보호 표현과 지정 안내가 작동하며 대피를 막지 않는다.
+
+삐오
+가까운 교실 문으로 기존 guide 경로를 사용한다. 약 1.8~2.2m 거리 범위에서
+앞서 이동/대기를 제어하며, 플레이어에게 뒤처지면 기존 lead 기능으로 복귀한다.
+벽/닫힌 문/사물 충돌과 기존 음성 중 정지 기능을 유지한다.
+현재 earthquake 진입점은 scriptedOnly=true이다. 실제 Claude 대화 호출은 보류하고
+기존 API 서버/마이크/AI 연결 인터페이스는 유지한다. 상태는 scripted-only이며
+실제 AI 응답을 확인한 것으로 표시하지 않는다. 지정 대사들은 AI를 거치지 않는다.
+
+개발자 확인
+STEP04 재실행 → 필요 시 STEP04 안내 건너뛰기.
+대피 준비 20초 경과: 시간 초과만 발생시키며 게임은 계속된다.
+STEP05 준비 상태로 건너뛰기: 미션 활성 상태에서 사용한다.
+검증 시점: 대피 가방은 기존 가림 검사상 보이는 안전한 교실 위치만 선택한다.
+실제 선택은 테스트 버튼으로 우회하지 않고 E키로 수행한다.
+대피 성공 상태는 STEP03 책상 대피 후 흔들림 종료로 건너뛰기로 재현한다.
+개발자 모듈은 DEV 조건에서만 로드하며 배포 빌드에는 포함하지 않는다.
+
+실행 검증
+- 지정 종료 안내의 자막/브라우저 음성 상태 및 미션 2 표시 확인.
+- 실제 E키 가방 장착, 상단 가방/손 및 중앙 시야 확인.
+- 시간 초과 후 가방 장착 상태로 corridor-1 도달 및 STEP05 대기 확인.
+- 실제 책상 아래 대피 성공 → E키 일어나기 → 정상 높이 복귀 확인.
+- 미장착 상태로 문을 열고 복도에 도달; 팔 보호/미장착 안내/도착 대사 확인.
+- 기존 단일 목표 탐색의 대기 시간을 줄이기 위해 책상 아래 후보를 함께
+  탐색하고 짧은 충돌 검사 경로를 우선한다. 미완료 경로는 지진 종료 시 취소한다.
+
+발견된 한계
+- 기존 문짝의 움직임 범위에 서 있으면 안전 충돌로 개방이 잠시 정지한다.
+  한 걸음 물러나면 문이 열린다. 이 기존 기능은 유지했다.
+- 동적 장애물이 복귀 경로를 막으면 관통시키지 않고 E키 재시도 안내를 한다.
+- 손은 기존 간단한 팔/손 도형을 재사용하며 손가락별 정교한 잡기 IK는 없다.
+- 브라우저 TTS의 재생 상태와 자막은 확인했지만 기기별 실제 음질은 추가 확인이 필요하다.
+- 실제 AI API 대화는 요청에 따라 연결/검증하지 않았다.
+
+이번 수정 파일
+신규: src/story/EarthquakePreparation.js
+신규: src/story/EvacuationBags.js
+신규: src/story/PreparationDev.js
+신규: tests/earthquake-preparation.test.js
+수정: src/story/EarthquakeSession.js, EarthquakeBasic.js, EarthquakeCommonUI.js
+수정: src/story/EarthquakeQuake.js, QuakeEffects.js, QuakeCover.js
+수정: src/story/HeadProtection.js, PioBridge.js, PioNavigation.js
+수정: src/explore/main.js
+기록: docs/earthquake/preparation/
+학교 GLB, bag.glb, 공통 UI 디자인 원본, 삐오 PNG/애니메이션 원본은 수정하지 않았다.
+
+최종 검증: 전체 테스트 136개 통과, 실패 0개. 최종 배포 빌드 성공.
+개발자 STEP04 검증 버튼이 배포 JavaScript에 포함되지 않음을 확인했다.

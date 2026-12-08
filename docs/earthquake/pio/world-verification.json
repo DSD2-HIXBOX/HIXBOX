@@ -1,0 +1,22 @@
+{
+  "branch": "earthquake",
+  "tests": 120,
+  "passed": 120,
+  "failed": 0,
+  "build": "passed",
+  "originalSpriteFilesUnchanged": 9,
+  "commonUiFilesUnchanged": 10,
+  "productionDevToolsExcluded": true,
+  "browser": {
+    "fixedCharacterLayers": 0,
+    "dialogueWindows": 1,
+    "classroomCorridorStairsFieldChecked": true,
+    "cameraOnlyDoesNotMoveAgent": true
+  },
+  "limitations": [
+    "2D billboard, no per-foot IK",
+    "distance yields to narrow passages and speech",
+    "far destinations may require waypoints",
+    "no live AI without server key"
+  ]
+}

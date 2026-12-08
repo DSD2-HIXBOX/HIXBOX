@@ -1,0 +1,72 @@
+최신 수정: central-stairs-fix.txt 참고. 아래 남쪽 계단/북쪽 계단 사용 불가 기록은 이전 버전의 진단이며, 실제 중앙계단 접근 경로를 확인해 수정했습니다. 현재는 중앙계단만 선택 대상으로 사용합니다.
+
+STEP 05 — 안전한 대피 경로 선택
+작업 브랜치: earthquake / GitHub 업로드 없음
+
+연결
+- STEP 04의 실제 복도 감지(corridor-1) 완료 이벤트에서 MISSION 03 활성화.
+- route 상태 객체에 경로 선택, 오답, 여진 대응, 30초 소프트 시간 초과,
+  자동 계단 이동, 1층 도착 및 STEP 06 준비 상태 중앙 관리.
+- 이전 미션의 복도 도착 대사 뒤 지정 경로 질문을 재생한다.
+- 여진은 1회 10초, 일반 대피 시간은 여진/일시정지 동안 정지한다.
+- 안전 영역의 E키는 이미 영역 안이면 제자리 보호, 밖이면 원본 충돌로
+  검사한 경로를 따라 낮은 자세로 이동한다. 창문/낙하물 오답 후 재선택.
+- 여진 종료 후 카메라 높이 복귀, 기존 안내 이동 재개. 손은 계속 숨김.
+- 가방은 기존 Preparation의 장착 상태/카메라 모델을 그대로 유지한다.
+- 실제 2층 엘리베이터 버튼 E키는 오답 기록, 기존 정책으로 작동/문 열림 차단.
+- 남쪽 계단 접근은 E키 없이 정답 판정. 칭찬 음성 후 두 계단/중간참을
+  원본 충돌로 따라 자동 이동하며 삐오가 약 0.8~2.1m 앞서 이동하도록 조절.
+- 플레이어/삐오가 서로 다른 층이어도 수평 거리만으로 막히던 기존
+  PioNavigation의 player-clearance 검사에 높이 겹침 조건 추가.
+- 1층에 실제 도착한 뒤에만 조작 복구 및 미션 완료. STEP 06 진행은 미구현.
+- Dev: STEP 05 재실행/안내 건너뛰기, 여진 시작/종료, 소프트 시간 초과,
+  원본 창문/엘리베이터/계단 검증 위치, STEP 06 준비 상태 건너뛰기.
+  DEV + ?dev=1에서만 동적 로드하며 배포 번들에 포함하지 않는다.
+
+원본 구조 조사와 제한
+- 검증된 계단: 남쪽 x39.23/40.6, z-37.6~-42.15, 2층 5.7496m →
+  중간참 4.26639m → 1층 2.6996m. 매 이동은 원본 ExploreCollision 사용.
+- 북쪽 계단의 복도 진입은 원본 벽 충돌에 막혀 있다(z 약18.025).
+  학교 모델/충돌을 임의 변경하지 않고 남쪽 계단을 안내/자동 대피 경로로 사용.
+  북쪽까지 대피 경로로 쓰려면 원본 출입 구조를 별도로 수리하고 검증해야 한다.
+- 복도 범위에서 원래 떨어뜨릴 수 있는 느슨한 책 개체는 발견되지 않았다.
+  기존 교실 책 3개를 공유 geometry/material 인스턴스로 복도 벽 쪽에 추가해
+  낙하 연출한다. 새 GLB/재질/텍스처를 만들지 않았다. 낙하는 연출용 운동학
+  애니메이션이며 실제 파편 물리/충격 충돌은 구현하지 않았다.
+- 원본 남쪽 계단 95개, 복도 창문 2321개 삼각형만 인덱스를 분리해 공통
+  실루엣에 등록. 원본 면을 복제하지 않고 기존 배치에서 빼서 렌더링하므로
+  모양/UV/재질을 유지하고 중복 면을 추가하지 않는다.
+- 기존 common-ui 디자인 소스, 학교 GLB, PNG, 음성/AI 인터페이스는 수정하지 않음.
+  실제 API 연결은 계속 scripted-only이며 실제 AI 응답으로 표시하지 않는다.
+
+수정/추가 파일
+src/story/RouteState.js
+src/story/StairAutoWalk.js
+src/story/EarthquakeRoute.js
+src/story/RouteDev.js
+src/story/EarthquakeSession.js
+src/story/EarthquakeBasic.js
+src/story/EarthquakeCommonUI.js
+src/story/EarthquakePreparation.js (기존 음성 큐 재사용 인터페이스)
+src/story/QuakeEffects.js
+src/story/PioNavigation.js
+src/story/PioWorldSprite.js
+src/input/PCInput.js
+src/explore/main.js
+scripts/explore/prepare-route-objects.mjs
+public/models/explore/route-objects.json
+tests/earthquake-route.test.js
+
+검증
+- 실제 브라우저: MISSION 03, 여진 경고/자막/음성 재생 상태, E키 제자리
+  보호/안전 영역으로 자동 이동, 일시정지 시 여진 시간 동일, 원본 창문 E키
+  오답, 원본 2층 엘리베이터 버튼 E키 오답, 계단 자동 선택 및 1층 도착 확인.
+- 관찰된 자동 도착: x40.406687, y2.699600, z-36.924595,
+  route.phase complete, floorReached true, step06Ready true, stage6.
+- 실제 원본 충돌을 사용한 자동 계단 경로/삐오 동시 이동, 높이 차이,
+  정오답, 실패/소프트 시간 초과/중복 이벤트, 재시작, 상태 유지 테스트 추가.
+- 음성 테스트는 브라우저 TTS 재생 상태와 자막 연동 확인이며 청취 품질은
+  사용자 기기의 한국어 음성 설치와 오디오 출력 환경에서 최종 확인 필요.
+
+최종 결과: 전체 146개 테스트 통과 / 0 실패, npm run build 성공,
+배포 번들에서 STEP 05 개발자 버튼/모듈 문자열 미포함 확인.

@@ -1,0 +1,69 @@
+지진 브랜치 기본 시스템 (로컬 작업, 업로드/다른 브랜치 변경 없음)
+
+실행: npm ci / npm run dev. 기본 / 는 교실, ?dev=1 은 개발자 패널.
+스토리 시작은 시작하기 클릭 후. ESC 메뉴에서는 시간이 멈춥니다.
+1 교실 시작(3초) → 2 지진 발생(상태만, 1초) → 3 책상 아래 대피
+3단계: C/CTRL 기존 키로 몸을 낮추고 책상 아래 3초 유지. 단계 시작 8초 경과 후 4로 이동.
+4 준비: 교실 문을 E로 열거나 reportAction('confirm_ready')로 준비 확인 → 5 경로 선택
+5: 실제 계단 영역 진입 → 6 외부 대피, 엘리베이터 조작은 오답 기록/사용 거부
+6: 외부 영역을 거쳐 안전 구역 진입 → 7 완료
+R은 기존 시작점 복귀와 함께 새 스토리 회차 시작. 이전 이벤트 기록은 유지, 회차 번호 증가.
+지진 흔들림/소리/가방/AI 캐릭터/최종 UI는 추가하지 않았습니다.
+책상 아래 판정은 낮은 자세+실제 상판 아래 영역이며 완성된 머리보호/다리잡기 학습 판정은 아직 아닙니다.
+안전 구역 [-15..-8, 1..3, 0..10]은 운동장의 임시 집결 지점으로 추후 교육 설계에 맞춰 조정할 수 있습니다.
+
+구역
+public/models/explore/earthquake-zones.json : 72개 감지 영역
+교실/창문/실제 책상 아래 24개/교실문/각 층 복도/계단/엘리베이터/출구/운동장 안전구역.
+투명 영역은 충돌체가 아님. 일반 화면에서는 렌더링하지 않습니다.
+?dev=1 의 감지 영역 체크를 켜면 반투명 박스와 테두리를 표시합니다.
+테이블 감지 영역은 원본 상판 좌표에서 추출. 창문/복도/실외 영역은 검토 가능한 설정값.
+
+상태/외부 삐오 연결
+window.ppeoEarthquake.getState() : 읽기용 복사본
+{stage,stageName,position,currentZones,lastAction,lastActionAt,correct,incorrect,events,
+ started,completed,shaking,elapsed,stageElapsed,shelterSeconds,outside,runId,version}
+lastActionAt와 event.timestamp는 UTC epoch milliseconds, event.sequence는 증가하는 순번.
+const unsubscribe = window.ppeoEarthquake.subscribe(({event,state}) => { /* 삐오에 전달 */ });
+window.ppeoEarthquake.getEvents(afterSequence) : 재연결 후 누락 이벤트 조회
+window.ppeoEarthquake.reportAction('confirm_ready', {}) : 외부 입력
+unsubscribe() : 연결 해제. 전송 서버/개인정보 수집은 추가하지 않았습니다.
+외부 에이전트 구독 오류는 게임을 중단시키지 않으며 상태 원본도 직접 변경할 수 없습니다.
+이벤트는 최근 2,000개 보관. 장시간 세션의 전체 기록은 구독자가 별도 저장해야 합니다.
+
+단계별 판정
+지진 전 문 열기는 중립, 흔들리는 중 문 열기는 오답, 흔들림 후 준비 단계에서는 정답.
+창문 접근, 흔들리는 중 실외로 달려나가기, 엘리베이터 사용 시도는 단계에 맞춰 오답 기록.
+이동/숙이기/일어서기/문 동작 및 구역 진입/이탈 기록. 이동 기록은 0.75초 간격으로 제한.
+개발자 단계 이동은 debug=true 이벤트이며 정답으로 기록하지 않습니다.
+엘리베이터의 원래 기능은 보존하고 이 시나리오의 정책 콜백으로만 사용을 제한합니다.
+
+파일
+src/story/EarthquakeSession.js : 독립 상태/판정/이벤트 엔진
+src/story/EarthquakeBasic.js : 기존 학교 기능 연결, 삐오 bridge, 개발자 패널
+scripts/explore/prepare-earthquake-zones.mjs : 감지 영역 생성
+src/input/PCInput.js : 개발자 UI 입력 중 게임 단축키가 동시에 작동하지 않도록 보호
+
+외벽 지지직 원인/수정
+exterior-audit.json: 272개 외벽 표본에서 0.008m 미만 재질 겹침 188건.
+주된 조합은 회색 Front Default(12) / Brick Antique 01(104), 일부는 102/104.
+GLB는 한 번만 추가됨. 충돌은 Float32Array+DoorSlab 데이터로 렌더 Mesh 없음.
+그림자 맵은 사용하지 않았으며 명시적으로 비활성화.
+[Brick Antique 01] 마감에만 polygonOffsetFactor=-1, Units=-32 적용하여 회색 바탕보다 앞에 표시.
+기존 바닥/실내 마감의 별도 우선순위는 유지. 모든 재질에 일괄 적용하지 않음.
+카메라 near .12→.15m, far 160m 유지: 깊이 비율 개선, 부지 가시 범위 보존.
+원본 GLB/정점/UV/재질 색/이미지/충돌 바이너리는 변경하지 않음.
+모델 자체를 중복 제거한 것은 아니며 측정된 표면 깊이 충돌을 렌더링 단계에서 해결.
+모든 외벽의 매 프레임을 자동 검증한 것은 아니므로 다른 위치에 남는 현상은 해당 좌표로 추가 검사 가능.
+
+교육 기준: FEMA Earthquake Safety Checklist 및 CDC 지진 안전 안내
+https://www.fema.gov/sites/default/files/documents/fema_b-526-eq-safety-checklist.pdf
+https://www.cdc.gov/earthquakes/safety/stay-safe-during-an-earthquake.html
+
+실플레이 검증 제약
+기존 가구 충돌을 보존한 상태에서 시작 교실의 책상 아래 진입 경로는 의자/하부 프레임에 막힙니다.
+0.38m 낮은 자세에서도 주변 통로에서 책상 아래 목표점까지 이어지는 경로를 찾지 못했습니다.
+감지와 단계 판정은 독립 테스트에서 검증했지만 전체 자연 플레이 1→7 통과 검증은 완료되지 않았습니다.
+임의의 벽/가구 통과, 좌표 순간이동, 모델 변형으로 우회하지 않았습니다.
+개발자 패널로 3단계를 건너뛰어 후속 로직을 검사할 수 있습니다.
+다음 조치: 의자 이동 인터랙션을 추가하거나 가구 하부의 충돌 프록시를 별도 설계한 뒤 동선을 검증해야 합니다.

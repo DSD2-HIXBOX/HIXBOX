@@ -1,0 +1,8 @@
+{
+  "public/models/explore/render.glb": true,
+  "public/models/explore/render-source.glb": true,
+  "public/models/explore/school.glb": true,
+  "public/models/explore/collision.bin": true,
+  "source-models/interior.glb": true,
+  "source-models/exterior.glb": true
+}
