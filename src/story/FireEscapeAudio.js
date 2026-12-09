@@ -12,6 +12,15 @@ export class FireEscapeAudio {
     this.decoding.catch(error => console.error('화재 안내 방송을 재생할 수 없습니다.', error));
   }
 
+  suspend() {
+    this.context?.suspend().catch(() => {});
+  }
+
+  setVolume(volume) {
+    this.volume = volume;
+    if (this.announcementGain) this.announcementGain.gain.value = volume;
+  }
+
   updateListener(camera) {
     if (!this.context) return;
     const listener = this.context.listener;
@@ -63,17 +72,41 @@ export class FireEscapeAudio {
       if (this.alarm !== alarm) return;
       const voice = context.createBufferSource();
       voice.buffer = buffer;
-      voice.connect(context.destination);
+      const voiceGain = context.createGain();
+      voiceGain.gain.value = this.volume ?? 1;
+      voice.connect(voiceGain).connect(context.destination);
+      this.announcementGain = voiceGain;
       this.announcement = voice;
       voice.onended = () => {
         if (this.announcement !== voice) return;
         this.announcement = null;
+        this.announcementGain = null;
         this.announcing = false;
       };
       voice.start(Math.max(context.currentTime, now + 1.4));
     }).catch(() => {
       if (this.alarm === alarm) this.announcing = false;
     });
+  }
+
+
+  playGuidance(file, volume) {
+    const clip = new Audio(new URL('./audio/' + file, document.baseURI));
+    clip.volume = volume;
+    let settle;
+    const finished = new Promise((resolve, reject) => {
+      settle = resolve;
+      clip.onended = resolve;
+      clip.onerror = reject;
+      clip.play().catch(reject);
+    });
+    return {
+      finished,
+      pause: () => clip.pause(),
+      resume: () => clip.play().catch(() => settle()),
+      stop: () => { clip.pause(); settle(); },
+      setVolume: value => { clip.volume = value; },
+    };
   }
 
   select() {
@@ -102,6 +135,7 @@ export class FireEscapeAudio {
     this.alarm = null;
     this.selection = null;
     this.announcement = null;
+    this.announcementGain = null;
     this.announcing = false;
   }
 }

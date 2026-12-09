@@ -1,6 +1,7 @@
-export const INTRO_SECONDS = 5;
+export const INTRO_SECONDS = 4;
 export const ANNOUNCEMENT_SECONDS = 8.5;
 export const WINDOW_SECONDS = 1;
+const OXYGEN_LOSS_PER_SECOND = 2;
 
 export class FireEscapeStory {
   constructor() {
@@ -15,21 +16,23 @@ export class FireEscapeStory {
     this.smokeSeconds = 0;
     this.windowFocus = 0;
     this.completed = false;
-    this.lowering = false;
+    this.leftClassroom = false;
+    this.oxygen = 100;
   }
 
-  lower(doorOpened = false) {
-    if (this.lowering || (this.step !== 4 && !(this.alarm && doorOpened))) return false;
-    this.lowering = true;
-    return true;
+  updateOxygen(dt, smoke, crouched, covered) {
+    if (smoke && (!covered || (smoke === 'dense' && !crouched))) {
+      this.oxygen = Math.max(0, this.oxygen - OXYGEN_LOSS_PER_SECOND * dt);
+    }
   }
 
   get canSelectBelongings() {
     return this.alarm && this.step <= 2;
   }
 
-  update(dt, {nearDoor, doorOpened = false, lookingAtWindow, lowReady, announcementPlaying = false}) {
+  update(dt, {nearDoor, doorOpened = false, lookingAtWindow, crossedClassroomDoor = false, passedCorridor = false, announcementPlaying = false}) {
     this.elapsed += dt;
+    this.leftClassroom ||= crossedClassroomDoor;
     if (this.alarm) this.smokeSeconds += dt;
     if (this.step === 1) {
       if (this.elapsed >= INTRO_SECONDS) this.alarm = true;
@@ -42,7 +45,7 @@ export class FireEscapeStory {
     } else if (this.step === 3) {
       this.windowFocus = lookingAtWindow ? Math.min(WINDOW_SECONDS, this.windowFocus + dt) : 0;
       if (this.windowFocus >= WINDOW_SECONDS) this.step = 4;
-    } else if (this.step === 4 && this.lowering && lowReady) {
+    } else if (this.step === 4 && this.leftClassroom && passedCorridor) {
       this.completed = true;
     }
   }

@@ -48,44 +48,6 @@ function frameGlow(width, height) {
   return new THREE.Mesh(new THREE.PlaneGeometry(size.x, size.y), material);
 }
 
-function silhouetteGlow(geometry, height = 0, worldScale = new THREE.Vector3(1, 1, 1), boost = 1) {
-  geometry.computeBoundingBox();
-  const dimensions = geometry.boundingBox.getSize(new THREE.Vector3());
-  const center = geometry.boundingBox.getCenter(new THREE.Vector3());
-  const worldSize = dimensions.multiply(worldScale);
-  const glow = new THREE.Group();
-  for (const [spread, opacity, color] of [
-    [.024, .045, 0x639bff],
-    [.017, .085, 0x74aaff],
-    [.011, .14, 0x8fbaff],
-    [.006, .21, 0xb6d5ff],
-    [.003, .27, 0xe0efff],
-  ]) {
-    const shell = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
-      color, transparent: true, depthWrite: false, toneMapped: false, side: THREE.BackSide,
-    }));
-    shell.scale.set(
-      1 + 2 * spread * boost / Math.max(.01, Math.abs(worldSize.x)),
-      1 + 2 * spread * boost / Math.max(.01, Math.abs(worldSize.y)),
-      1 + 2 * spread * boost / Math.max(.01, Math.abs(worldSize.z)),
-    );
-    shell.position.copy(center).multiply(shell.scale).negate();
-    shell.raycast = () => {};
-    shell.userData.peakOpacity = opacity * boost;
-    shell.material.opacity = shell.userData.peakOpacity;
-    glow.add(shell);
-  }
-  glow.position.copy(center);
-  glow.position.y += height;
-  return glow;
-}
-
-function setSilhouetteGlow(glow, visible, strength) {
-  glow.visible = visible;
-  if (!visible) return;
-  for (const shell of glow.children) shell.material.opacity = shell.userData.peakOpacity * strength;
-}
-
 function circularLine(radius, color) {
   const points = Array.from({length: 48}, (_, index) => {
     const angle = index * Math.PI / 24;
@@ -175,6 +137,14 @@ function flameMaterial(seed) {
   });
 }
 
+const CORRIDOR_SMOKE = [38.77, 40.98, 6.67, 8.57, -20, -1.55];
+const NORTH_CORRIDOR_SMOKE = [36.8, 41.6, 6.55, 8.59, -1.55, 21.7];
+const CLASSROOM_SMOKE = [31.8, 38.60, 6.86, 8.60, -10.45, -1.64];
+
+function inSmokeBounds({x, y, z}, [minX, maxX, minY, , minZ, maxZ]) {
+  return x >= minX && x <= maxX && z >= minZ && z <= maxZ && y < minY && y + 1.7 >= minY;
+}
+
 const bounds = (x0, x1, y0, y1, z0, z1) => [
   new THREE.Plane(new THREE.Vector3(1, 0, 0), -x0),
   new THREE.Plane(new THREE.Vector3(-1, 0, 0), x1),
@@ -190,17 +160,6 @@ export class FireEscapeEffects {
     scene.add(this.root);
     this.door = door;
     const {max} = door.config;
-    const doorPanels = [];
-    for (const {pivot} of door.leaves) {
-      pivot.traverse(mesh => {
-        if (mesh.isMesh && [mesh.material].flat().every(material => !material.transparent)) doorPanels.push(mesh);
-      });
-    }
-    this.doorGlows = doorPanels.map(panel => {
-      const glow = silhouetteGlow(panel.geometry, 0, panel.getWorldScale(new THREE.Vector3()), 2.1);
-      panel.add(glow);
-      return glow;
-    });
     this.windowOutline = frameGlow(2.63, .96);
     this.windowOutline.position.set(38.48, 7.54, -7.47);
     this.windowOutline.rotation.y = Math.PI / 2;
@@ -232,15 +191,9 @@ export class FireEscapeEffects {
     boxPiece(bag, [.026, .013, .028], [.049, .12, .059], 0xe4d5c8);
     boxPiece(bag, [.082, .026, .027], [0, .052, -.109], 0x4b324e);
 
-    this.belongingOutlines = [
-      {object: book, outline: silhouetteGlow(new RoundedBoxGeometry(.232, .038, .19, 2, .003), .019)},
-      {object: bag, outline: silhouetteGlow(shell.geometry, shell.position.y)},
-    ];
-    this.belongingTargets = this.belongingOutlines.flatMap(({object}) => [...object.children]);
-    for (const {object, outline} of this.belongingOutlines) {
-      object.add(outline);
-      this.belongings.add(object);
-    }
+    this.belongingObjects = [book, bag];
+    this.belongingTargets = this.belongingObjects.flatMap(object => [...object.children]);
+    this.belongings.add(...this.belongingObjects);
 
     // The existing indicator is on the teaching wall, facing into the classroom (+Z).
     this.alarm = new THREE.Group();
@@ -262,8 +215,9 @@ export class FireEscapeEffects {
     this.smokeSight = new THREE.Vector3(39.45, 7.56, -12.7);
     this.sourceRoom = this.addSmoke(12, bounds(35.5, 38.63, 6.58, 8.6, -14.96, -10.7), 0x545257);
     this.sourceDoor = this.addSmoke(7, bounds(38.46, 39.42, 6.78, 8.13, -14.73, -13.4), 0x57555b);
-    this.corridor = this.addSmoke(28, bounds(38.77, 40.98, 6.67, 8.57, -20, -1.55), 0x66646a);
-    this.room = this.addSmoke(30, bounds(31.8, 38.60, 6.86, 8.60, -10.45, -1.64), 0xaaa7aa);
+    this.corridor = this.addSmoke(28, bounds(...CORRIDOR_SMOKE), 0x66646a);
+    this.northCorridor = this.addSmoke(42, bounds(...NORTH_CORRIDOR_SMOKE), 0x77757b);
+    this.room = this.addSmoke(30, bounds(...CLASSROOM_SMOKE), 0xaaa7aa);
     const openingZ = door.openingCenter.z;
     this.seam = this.addSmoke(4, bounds(38.45, 39.1, max[1] - .15, max[1] + .09, openingZ - .28, openingZ + .28), 0x888487);
     this.fireLight = new THREE.PointLight(0xffa44c, 0, 2.55, 2);
@@ -299,13 +253,12 @@ export class FireEscapeEffects {
 
   reset() {
     this.indoorTime = 0;
+    this.northwardSmoke = NORTH_CORRIDOR_SMOKE[4];
     for (const flame of this.flames) flame.visible = false;
     this.fireLight.intensity = 0;
     this.rings.forEach(ring => { ring.visible = false; });
-    for (const cloud of [...this.sourceRoom, ...this.sourceDoor, ...this.corridor, ...this.room, ...this.seam]) cloud.visible = false;
-    for (const glow of this.doorGlows) glow.visible = false;
+    for (const cloud of [...this.sourceRoom, ...this.sourceDoor, ...this.corridor, ...this.northCorridor, ...this.room, ...this.seam]) cloud.visible = false;
     this.windowOutline.visible = false;
-    for (const {outline} of this.belongingOutlines) outline.visible = false;
     this.alarm.visible = false;
     this.setAlarmGlow(0);
   }
@@ -314,13 +267,8 @@ export class FireEscapeEffects {
     const time = story.elapsed;
     const alarmTime = story.smokeSeconds;
     const shimmer = .78 + .18 * Math.sin(story.elapsed * 3);
-    const doorGlowVisible = story.alarm && story.step <= 3 && this.door.progress < .8;
-    for (const glow of this.doorGlows) setSilhouetteGlow(glow, doorGlowVisible, shimmer);
     this.windowOutline.visible = story.step === 3;
     this.windowOutline.material.uniforms.strength.value = shimmer;
-    for (const {outline} of this.belongingOutlines) {
-      setSilhouetteGlow(outline, story.canSelectBelongings, shimmer);
-    }
     const ringing = story.alarm && alarmTime < 9;
     this.alarm.visible = ringing;
     this.setAlarmGlow(ringing ? .24 + .58 * (.5 + .5 * Math.sin(alarmTime * 4.5)) : 0);
@@ -358,9 +306,24 @@ export class FireEscapeEffects {
         Math.min(.96, strength * density * Math.sin(Math.PI * cycle) * (nearWindow ? .72 : 1)), time);
     });
 
+    const startZ = NORTH_CORRIDOR_SMOKE[4];
+    const endZ = NORTH_CORRIDOR_SMOKE[5];
+    this.northwardSmoke = Math.min(endZ, startZ + Math.max(0, alarmTime - 3) * 1.05);
+    this.northCorridor.forEach((cloud, index) => {
+      const seed = cloud.userData.seed;
+      const z = startZ + (endZ - startZ) * index / (this.northCorridor.length - 1);
+      const age = alarmTime - 3 - (z - startZ) / 1.05;
+      const fill = THREE.MathUtils.smoothstep(age, 0, 14);
+      const drift = Math.sin(time * .21 + seed * 12);
+      const x = (z < 13 ? 39.60 : 38.85) + drift * (z < 13 ? .55 : 1.1);
+      const y = 8.13 - .40 * fill + drift * .12;
+      this.cloud(cloud, camera, x, y, z, 2.4 + seed * 1.5, .85 + fill * .35,
+        fill * (.38 + seed * .38), time);
+    });
+
     const doorOpening = this.door.progress;
     const inlet = story.alarm ? THREE.MathUtils.lerp(.72, 1, doorOpening) : 0;
-    this.indoorTime += dt * inlet * 1.4;
+    this.indoorTime += dt * inlet * .85;
     const fireReveal = story.alarm ? THREE.MathUtils.smoothstep(doorOpening, .28, .85) : 0;
     const flicker = 1.4 + Math.sin(time * 7.7) * .25 + Math.sin(time * 12.3 + 1.5) * .14;
     this.fireLight.intensity = fireReveal * flicker;
@@ -400,6 +363,28 @@ export class FireEscapeEffects {
       const z = centerZ + Math.cos(time * .18 + seed * 12) * .47;
       this.cloud(cloud, camera, x, y, z, 3.1 + seed * 1.2, lower ? 1.23 : 1.12, opacity, time);
     });
+  }
+
+  passedSmokeCorridor({x, y, z}) {
+    const [minX, maxX, minY, , , farEnd] = CORRIDOR_SMOKE;
+    return x >= minX && x <= maxX && z > farEnd && y < minY && y + 1.7 >= minY;
+  }
+
+  smokeAt(position) {
+    let clouds;
+    if (inSmokeBounds(position, CORRIDOR_SMOKE)) clouds = this.corridor;
+    else if (position.z < this.northwardSmoke && inSmokeBounds(position, NORTH_CORRIDOR_SMOKE)) clouds = this.northCorridor;
+    else if (this.indoorTime >= 3 && inSmokeBounds(position, CLASSROOM_SMOKE)) clouds = this.room;
+    else return null;
+
+    // Use the local rendered plume, independent of the player's current eye height.
+    const dense = clouds.some(cloud => {
+      if (!cloud.visible) return false;
+      const distance = Math.hypot(position.x - cloud.position.x, position.z - cloud.position.z);
+      const reach = cloud.scale.x * .5;
+      return cloud.material.opacity * Math.max(0, 1 - distance / reach) >= .34;
+    });
+    return dense ? 'dense' : 'light';
   }
 
   cloud(mesh, camera, x, y, z, width, height, opacity, time) {

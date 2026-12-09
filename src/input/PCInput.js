@@ -10,5 +10,5 @@ export class PCInput {
  resetProtection(){this.headProtected=false;}
  applyView(){this.camera.rotation.set(this.pitch,this.yaw,0,'YXZ');}
  async start(){try{await this.canvas.requestPointerLock();this.dragMode=false;return true;}catch{this.dragMode=true;this.onLock(true);return false;}}
- update(dt,rig,collision){if(!this.active)return;this.posture.updatePC(rig.position,this.camera,dt);const x=Number(this.keys.has('KeyD'))-Number(this.keys.has('KeyA')),z=Number(this.keys.has('KeyS'))-Number(this.keys.has('KeyW'));const v=new THREE.Vector3(x,0,z);if(v.lengthSq()>0)v.normalize().applyAxisAngle(new THREE.Vector3(0,1,0),this.yaw).multiplyScalar(dt*(this.posture.crouched?.65:this.keys.has('ShiftLeft')||this.keys.has('ShiftRight')?3.4:1.8));collision.move(rig.position,v.x,v.z);}
+ update(dt,rig,collision){if(!this.active)return;this.posture.updatePC(rig.position,this.camera,dt);const x=Number(this.keys.has('KeyD'))-Number(this.keys.has('KeyA')),z=Number(this.keys.has('KeyS'))-Number(this.keys.has('KeyW'));const v=new THREE.Vector3(x,0,z);if(v.lengthSq()>0)v.normalize().applyAxisAngle(new THREE.Vector3(0,1,0),this.yaw).multiplyScalar(dt*(this.posture.crouched?(this.posture.crouchSpeed ?? .65):this.keys.has('ShiftLeft')||this.keys.has('ShiftRight')?3.4:1.8));collision.move(rig.position,v.x,v.z);}
 }
