@@ -1,6 +1,180 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#14282d"><meta name="description" content="교실 문을 직접 열고 학교 안을 자유롭게 둘러보는 PC 3D 탐색 공간"><title>SCHOOL WALK · 학교 공간 탐색</title></head><body>
-<canvas id="scene" aria-label="학교 내부 3D 탐색 화면"></canvas>
-<main id="menu"><div class="menu-content"><button id="pc" disabled>시작하기</button><div id="loading" role="status"><div class="progress-track"><div id="progress"></div></div><p id="load-status">불러오는 중…</p></div><p id="support" hidden></p><p id="door-report" hidden></p><button id="retry" hidden>다시 불러오기</button></div></main>
-<div id="hud" hidden><div class="location"><span class="live-dot"></span><div><small>SCHOOL WALK</small><strong id="zone">2층 복도</strong></div></div><div id="crosshair" aria-hidden="true"></div><div id="hint" role="status"></div><div class="hud-bottom"><span><b>WASD</b> 이동 <i>·</i> <b>마우스</b> 시점 <i>·</i> <b>E</b> 문 열기 / 닫기 <i>·</i> <b>ESC</b> 메뉴</span><button id="reset">시작 위치로 <kbd>R</kbd></button></div></div>
-<div id="notice" role="status" aria-live="polite"></div><footer id="footer" hidden></footer>
-<script type="module" src="/src/explore/main.js"></script></body></html>
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#f5f1e8">
+    <title>RE:ACT · 위기의 순간, 올바른 행동으로.</title>
+  </head>
+  <body>
+    <main id="brand-page">
+      <section class="wall-section hero-section" id="top">
+        <div class="hero-topbar">
+          <div class="hero-brand">
+            <img src="/assets/react-logo.png" alt="RE:ACT">
+          </div>
+          <nav class="site-navigation" aria-label="페이지 메뉴">
+            <div class="nav-capsule">
+              <div class="nav-menu">
+                <span class="nav-indicator" aria-hidden="true"></span>
+                <a class="nav-link" data-nav-link href="#top">소개</a>
+                <a class="nav-link" data-nav-link href="#safety">재난</a>
+                <a class="nav-link" data-nav-link href="#character">캐릭터</a>
+                <a class="nav-link" data-nav-link href="#start">시작</a>
+              </div>
+            </div>
+            <div class="team-menu">
+              <button class="team-toggle" type="button" aria-label="팀원 정보 보기" aria-controls="team-dropdown" aria-expanded="false">
+                팀원
+              </button>
+              <div class="team-dropdown" id="team-dropdown" role="region" aria-label="팀원 정보" hidden>
+                <p class="team-heading">TEAM</p>
+                <ul>
+                  <li><span>202302186</span><strong>박사랑</strong></li>
+                  <li><span>202402136</span><strong>김민정</strong></li>
+                  <li><span>202402158</span><strong>이유경</strong></li>
+                  <li><span>202402166</span><strong>진슬기</strong></li>
+                </ul>
+              </div>
+            </div>
+          </nav>
+        </div>
+        <div class="hero-layout">
+          <div class="page-content hero-content" data-reveal>
+            <p class="hero-kicker">DISASTER SAFETY SIMULATION</p>
+            <h1 class="slogan">위기의 순간,<br>올바른 행동으로.</h1>
+            <p class="hero-copy">학교에서 마주할 수 있는 재난 상황을 직접 체험하고,<br>스스로 판단하며 올바른 대응 방법을 배워보세요.</p>
+            <a class="hero-cta" href="#start">체험 시작하기 <span aria-hidden="true">↓</span></a>
+          </div>
+          <div class="hero-model-view">
+            <canvas aria-label="마우스로 회전할 수 있는 3D 학교 모델"></canvas>
+            <p class="hero-model-status" role="status" aria-live="polite">학교 모델을 불러오는 중...</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="wall-section safety-section" id="safety">
+        <div class="page-content">
+          <header class="section-heading" data-reveal>
+            <p class="section-kicker">DISASTER SAFETY</p>
+            <h2>재난 상황별 안전 행동</h2>
+            <p>재난별 대응 방법을 익히고 위기의 순간에 대비해요.</p>
+          </header>
+          <div class="safety-grid">
+            <article class="safety-topic" data-scenario="fire-escape" data-reveal>
+              <span class="safety-clip" aria-hidden="true"></span>
+              <div class="safety-topic-body">
+                <span class="safety-illustration" aria-hidden="true">🔥</span>
+                <div class="safety-copy">
+                  <p class="topic-index">01 · FIRE</p>
+                  <h3>화재</h3>
+                  <p>불이나 연기를 발견하면 알리고 119에 신고해요. 낮은 자세로 계단을 이용해 대피하세요.</p>
+                </div>
+              </div>
+            </article>
+            <article class="safety-topic" data-scenario="extinguisher" data-reveal>
+              <span class="safety-clip" aria-hidden="true"></span>
+              <div class="safety-topic-body">
+                <span class="safety-illustration" aria-hidden="true">🧯</span>
+                <div class="safety-copy">
+                  <p class="topic-index">02 · EXTINGUISHER</p>
+                  <h3>소화기 사용법</h3>
+                  <p>안전핀을 뽑고 불의 밑부분을 향해 좌우로 분사해요. 위험하면 즉시 대피하세요.</p>
+                </div>
+              </div>
+            </article>
+            <article class="safety-topic" data-scenario="earthquake" data-reveal>
+              <span class="safety-clip" aria-hidden="true"></span>
+              <div class="safety-topic-body">
+                <span class="safety-illustration" aria-hidden="true">🏚️</span>
+                <span class="topic-icon" aria-hidden="true">
+                  <svg viewBox="0 0 48 48" fill="none">
+                    <path d="m8 21 16-9 16 9v18H8V21Z" />
+                    <path d="M18 39V27h12v12M14 24h4M30 24h4M25 14l-4 8 5 3-4 8 6-7-4-3 3-9" />
+                    <path d="M5 43c4-2 7-2 11 0s7 2 11 0 7-2 11 0 6 2 8 1" />
+                  </svg>
+                </span>
+                <div class="safety-copy">
+                  <p class="topic-index">03 · EARTHQUAKE</p>
+                  <h3>지진</h3>
+                  <p>탁자 아래에서 머리와 목을 보호하고, 흔들림이 멈춘 뒤 계단으로 이동해요.</p>
+                </div>
+              </div>
+            </article>
+            <article class="safety-topic" data-scenario="flood" data-reveal>
+              <span class="safety-clip" aria-hidden="true"></span>
+              <div class="safety-topic-body">
+                <span class="safety-illustration" aria-hidden="true">🌊</span>
+                <span class="topic-icon" aria-hidden="true">
+                  <svg viewBox="0 0 48 48" fill="none">
+                    <path d="M5 19c4-4 8-4 12 0s8 4 12 0 8-4 14 0M5 28c4-4 8-4 12 0s8 4 12 0 8-4 14 0M5 37c4-4 8-4 12 0s8 4 12 0 8-4 14 0" />
+                    <path d="M24 5v8M20 9l4 4 4-4" />
+                  </svg>
+                </span>
+                <div class="safety-copy">
+                  <p class="topic-index">04 · FLOOD</p>
+                  <h3>홍수</h3>
+                  <p>침수된 길과 급류에 들어가지 말고, 즉시 높은 곳으로 이동하세요.</p>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="wall-section experience-section" id="character">
+        <div class="page-content character-content">
+          <header class="character-heading" data-reveal>
+            <p class="section-kicker">CHARACTERS</p>
+            <h2>안전을 함께하는 캐릭터</h2>
+          </header>
+          <div class="character-grid">
+            <article class="character-card" data-character="pai" data-reveal>
+              <div class="character-art">
+                <img class="character-image" alt="">
+              </div>
+              <div class="character-space">
+                <h3>파이</h3>
+                <p>둥둥 떠다니는 귀여운 불꽃 친구 파이(PAI)! 화재 상황에서 올바른 선택을 할 수 있도록 도와주는 든든한 안전 도우미입니다.</p>
+              </div>
+            </article>
+            <article class="character-card" data-character="soso" data-reveal>
+              <div class="character-art">
+                <img class="character-image" alt="">
+              </div>
+              <div class="character-space">
+                <h3>소소</h3>
+                <p>작은 불씨에도 안전을 먼저 생각하는 소소! 작은 화재가 났을 때의 대처 방법부터 소화기 사용법까지 쉽고 친근하게 알려 주며, 올바른 행동을 함께 연습하는 든든한 안전 파트너입니다.</p>
+              </div>
+            </article>
+            <article class="character-card" data-character="ppio" data-reveal>
+              <div class="character-art">
+                <img class="character-image" alt="">
+              </div>
+              <div class="character-space">
+                <h3>삐오</h3>
+                <p>작은 흔들림에도 누구보다 빠르게 반응하는 삐오! 뛰어난 상황 판단력과 침착함을 바탕으로 지진 발생부터 안전한 대피까지 함께하는 든든한 안전 파트너입니다.</p>
+              </div>
+            </article>
+            <article class="character-card" data-character="bubblebot" data-reveal>
+              <div class="character-art">
+                <img class="character-image" alt="">
+              </div>
+              <div class="character-space">
+                <h3>버블봇</h3>
+                <p>물방울을 닮은 동그란 모습의 버블봇은 홍수 상황에서 주변의 위험을 살피고, 올바른 판단과 안전한 대피를 도와주는 든든한 친구입니다.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="classroom-stage" id="start" aria-label="3D 교실 체험">
+        <canvas aria-label="초등학교 교실과 학생 캐릭터"></canvas>
+        <nav aria-label="재난 훈련 선택"></nav>
+      </section>
+    </main>
+    <script type="module" src="/src/brand-page.js"></script>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
