@@ -69,7 +69,7 @@ function installLightning(scene, sun, ambient) {
     bolt.visible = true;
   }
 
-  return (dt) => {
+  const update = (dt) => {
     untilStrike -= dt;
     if (untilStrike <= 0) {
       untilStrike = 8 + Math.random() * 10;
@@ -88,6 +88,9 @@ function installLightning(scene, sun, ambient) {
     material.opacity = strength;
     bolt.visible = strength > 0.08;
   };
+  // Opening strike; later strikes keep their random interval.
+  update.strikeNow = () => { untilStrike = 0; };
+  return update;
 }
 
 export function installFloodRain(scene, sun, ambient) {
@@ -209,9 +212,11 @@ export function installFloodRain(scene, sun, ambient) {
   scene.add(rain);
 
   const updateLightning = installLightning(scene, sun, ambient);
-  return (dt, windowOpen = false) => {
+  const update = (dt, windowOpen = false) => {
     material.uniforms.windowOpen.value = windowOpen;
     material.uniforms.elapsed.value += dt;
     updateLightning(dt);
   };
+  update.strikeNow = updateLightning.strikeNow;
+  return update;
 }

@@ -40,9 +40,12 @@ test('blackout is reported once, after the last light fade reaches zero', () => 
   });
   material.onBeforeCompile(shader);
 
-  for (let frame = 0; frame < 200; frame++) update(0.05);
+  // Opening timing: flicker from 0.3 s, full outage at 0.6 s.
+  for (let frame = 0; frame < 30; frame++) update(0.01);
+  assert.equal(shader.uniforms.classroomPower.value, 1);
+  for (let frame = 0; frame < 28; frame++) update(0.01);
   assert.equal(blackouts, 0);
-  for (let frame = 0; frame < 400; frame++) update(0.05);
+  for (let frame = 0; frame < 4; frame++) update(0.01);
   assert.equal(blackouts, 1);
   update(10);
   assert.equal(blackouts, 1);

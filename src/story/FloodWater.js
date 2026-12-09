@@ -6,7 +6,7 @@ import {
 const initialLevel = 1.87;
 const firstFloorLevel = 2.6956;
 const maximumLevel = 4.7456;
-const riseDuration = 137.5;
+const riseDuration = 137.5 / 1.2; // About 1.2x the original rise speed.
 
 const surfaceWidth = 120, surfaceLength = 116;
 const surfaceX = 7, surfaceZ = 5;

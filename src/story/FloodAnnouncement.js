@@ -1,49 +1,89 @@
 const message = '학생 여러분, 집중호우로 인해 학교 1층이 침수되고 있습니다. 침수된 장소에 접근하지 말고 안내에 따라 안전한 장소로 대피해 주시기 바랍니다';
 
-export function playFloodAnnouncement() {
-  const caption = document.createElement('div');
-  caption.setAttribute('role', 'status');
-  caption.lang = 'ko';
-  Object.assign(caption.style, {
-    position: 'fixed',
-    zIndex: '10',
-    top: 'max(5.5rem, env(safe-area-inset-top))',
-    left: '50%',
-    transform: 'translateX(-50%)',
-    width: 'min(46rem, calc(100% - 2rem))',
-    boxSizing: 'border-box',
-    color: '#f5f4e9',
-    textShadow: '0 1px 3px #101719, 0 0 8px #101719',
-    fontSize: 'clamp(0.9rem, 2vw, 1.1rem)',
-    lineHeight: '1.6',
-    textAlign: 'center',
-    wordBreak: 'keep-all',
-    overflowWrap: 'anywhere',
-    pointerEvents: 'none',
-  });
-  document.body.append(caption);
-  caption.textContent = message;
+// The broadcast ends when speech finishes. Fallbacks: 18 s if speech never
+// starts and 35 s once it starts. The timers stop while paused.
+function pausableTimer(ms, done) {
+  let remaining = ms;
+  let started = 0;
+  let id;
+  const run = () => { started = performance.now(); id = setTimeout(done, remaining); };
+  run();
+  return {
+    pause() { clearTimeout(id); remaining -= performance.now() - started; },
+    resume: run,
+    clear() { clearTimeout(id); },
+  };
+}
 
-  const removeCaption = () => caption.remove();
-  let timeout = setTimeout(removeCaption, 18000);
+// Media adapter for the common UI: { finished, pause, resume, stop, setVolume }.
+// Free Korean TTS from the browser's built-in Web Speech API.
+// Optional hooks report when the voice actually starts, reaches a word, and stops.
+export function playKoreanSpeech(text, { volume = 1, rate = 0.88, pitch = 0.96, gain = 0.9, onStart, onWord, onStop } = {}) {
+  let settle;
+  const finished = new Promise(resolve => { settle = resolve; });
+  if (onStop) finished.then(onStop);
+  let timer;
+  let paused = false;
+  let ended = false;
+  const schedule = ms => {
+    timer?.clear();
+    timer = pausableTimer(ms, settle);
+    if (paused) timer.pause();
+  };
+  schedule(18000);
+
   const synthesis = globalThis.speechSynthesis;
   const Utterance = globalThis.SpeechSynthesisUtterance;
-  if (!synthesis || !Utterance) return;
+  let speech;
+  if (synthesis && Utterance) {
+    speech = new Utterance(text);
+    const koreanVoices = synthesis.getVoices().filter(({ lang }) => /^ko(?:-|$)/i.test(lang));
+    speech.voice = koreanVoices.find(({ localService }) => localService) ?? koreanVoices[0] ?? null;
+    speech.lang = 'ko-KR';
+    speech.rate = rate;
+    speech.pitch = pitch;
+    speech.volume = gain * volume;
+    speech.onstart = () => { schedule(35000); onStart?.(); };
+    if (onWord) speech.onboundary = event => { if (event.name !== 'sentence') onWord(); };
+    speech.onend = () => { ended = true; timer?.clear(); settle(); };
+    speech.onerror = speech.onend; // A failed voice must not keep the controls locked.
+    synthesis.speak(speech);
+  }
 
-  const speech = new Utterance(message);
-  const koreanVoices = synthesis.getVoices().filter(({ lang }) => /^ko(?:-|$)/i.test(lang));
-  speech.voice = koreanVoices.find(({ localService }) => localService) ?? koreanVoices[0] ?? null;
-  speech.lang = 'ko-KR';
-  speech.rate = 0.88;
-  speech.pitch = 0.96;
-  speech.volume = 0.9;
-  speech.onstart = () => {
-    clearTimeout(timeout);
-    timeout = setTimeout(removeCaption, 35000);
+  return {
+    finished,
+    pause() {
+      if (paused) return;
+      paused = true;
+      timer?.pause();
+      if (speech && !ended) synthesis.pause();
+    },
+    resume() {
+      if (!paused) return;
+      paused = false;
+      timer?.resume();
+      if (speech && !ended) synthesis.resume();
+    },
+    stop() {
+      timer?.clear();
+      if (speech && !ended) { ended = true; synthesis.cancel(); }
+      settle();
+    },
+    setVolume() { /* Web Speech cannot change the volume of an utterance in progress. */ },
   };
-  speech.onend = () => {
-    clearTimeout(timeout);
-    timeout = setTimeout(removeCaption, 1000);
+}
+
+const playBroadcast = ({ volume = 1 }) => playKoreanSpeech(message, { volume });
+
+export const floodBroadcaster = Object.freeze({ name: '교내 안내 방송', play: playBroadcast });
+
+// Shown in the common UI subtitle bubble; the UI owns pause, volume and cleanup.
+// onEnd runs once the caption of this broadcast is finished.
+export function playFloodAnnouncement(ui, onEnd) {
+  const play = options => {
+    const audio = playBroadcast(options);
+    audio.finished.then(() => onEnd?.());
+    return audio;
   };
-  synthesis.speak(speech);
+  ui.speak({ text: message, timeoutMs: 60000 }, { ...floodBroadcaster, play });
 }

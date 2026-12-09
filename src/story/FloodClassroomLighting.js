@@ -86,16 +86,14 @@ export function installFloodClassroomLighting(meshBounds, onBlackout, stairWells
     material.needsUpdate = true;
   }
 
-  // Slow power dips lead to the final outage.
+  // Opening: steady until 0.3 s, flicker, then full outage at 0.6 s.
   const stages = [
-    { duration: 3 + Math.random() * 2, target: 1 },
-    { duration: 0.9, target: 0.46 },
-    { duration: 1.3, target: 0.88 },
-    { duration: 1.2 + Math.random() * 1.8, target: 0.88 },
-    { duration: 1.2, target: 0.19 },
-    { duration: 1.6, target: 0.58 },
-    { duration: 0.8 + Math.random() * 1.2, target: 0.58 },
-    { duration: 2.2, target: 0 },
+    { duration: 0.3, target: 1 },
+    { duration: 0.05, target: 0.32 },
+    { duration: 0.05, target: 0.9 },
+    { duration: 0.06, target: 0.2 },
+    { duration: 0.05, target: 0.7 },
+    { duration: 0.09, target: 0 },
   ];
   let stageIndex = 0;
   let age = 0;
