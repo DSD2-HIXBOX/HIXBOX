@@ -1,0 +1,28 @@
+삐오 캐릭터 음성 조정 / earthquake / 2026-12-11
+
+참고 분석:
+MP3 원본 4.68초, 24kHz 모노, 128kbps. afconvert로 임시 WAV 디코딩 후 8kHz 다운샘플, 50ms 프레임/10ms hop 정규화 자기상관으로 유성 프레임 음높이 추정.
+추정 F0 중앙값381.0Hz, 10~90백분위258.1~421.1Hz. 짧은 표본의 추정치이므로 옥타브 오류 가능하며 화자 식별/정밀 음색 분석값이 아님.
+파일명 대사 기준17음절/4.68초=쉼 포함3.63음절/초. 실제 청취에 의한 음색/감정 유사도 평가는 수행하지 않음.
+첨부 MP3는 참고 분석만 사용, 프로젝트에 복사하거나 응답 음원으로 재생하지 않음.
+
+구현:
+브라우저 무료 SpeechSynthesis 유지. 일반 스토리와 실시간 AI 답변이 동일한 provider/voice 설정을 사용.
+자동 선택 시 한국어 유나/Yuna/서연 우선, 없는 기기는 설치된 한국어 기본 목소리. 사용자가 선택한 voiceName은 최우선.
+기본 pitch1.35 / rate1.02. 긴급 warn: pitch1.296 / rate1.0608, 인사/칭찬 greet: pitch1.3905 / rate1.02로 가볍게 변형. 모션 이벤트가 없는 문장은 기본값 유지.
+Web Speech의 pitch 값은 Hz가 아니며, 381Hz를 정확히 맞추었다는 의미가 아님. 음색/포먼트/감정 강도를 정밀 제어하거나 클로바 멍멍이 모델을 복제하지 않음. 엔진/기기별 결과가 다름.
+개발자 모드(?dev=1) 기존 삐오 연결 테스트에 한국어 목소리 선택, pitch0.8~1.7, rate0.8~1.2 슬라이더, 일반/긴급/칭찬 미리듣기 연결. 브라우저 localStorage에 목소리/피치/속도만 보관, API 키 저장 없음.
+음량은 기존 공통 UI 설정을 유지. 음성 합성 때만 수치 적용, 프레임별 음성 처리/신규 네트워크 호출/유료 API/오디오 변환 효과 체인 없음.
+기존 AI API, 스토리, 자막, 모델, 이동, 캐릭터 외형 유지.
+
+실제 실행:
+개발자 UI에서 일반/긴급/칭찬 합성 요청. selectedVoice=유나, requested=4 / started=4 / completed=4 / failed=0 확인.
+긴급/칭찬의 유효 pitch/rate 값도 확인. 목소리 선택 및 슬라이더 키보드 조절 동작 확인 후 기본값으로 복귀.
+이전 회차의 음성 시작 실패와 달리 이번 환경에서 onstart/onend가 실제 수신됨. 음색이 참고와 얼마나 유사한지 청취 비교 완료로 주장하지 않음.
+관련 테스트15개 통과, 빌드 성공, diff --check 통과.
+수정파일:
+src/story/PioVoiceSettings.js(신규), PioBridge.js, PioDev.js
+src/agents/pio/providers/tts-browser.js, PioSpeech.js, index.js
+tests/pio-voice-settings.test.js(신규), 이 보고서.
+코드 백업 /Users/jinseulgi/Desktop/HIXBOX_목소리조정전_20261211/
+earthquake만 수정, 커밋/푸시 없음.

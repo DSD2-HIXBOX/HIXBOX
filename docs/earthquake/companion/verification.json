@@ -1,0 +1,31 @@
+{
+  "branch": "earthquake",
+  "githubUploaded": false,
+  "tests": {
+    "passed": 165,
+    "failed": 0,
+    "command": "npm test"
+  },
+  "build": "passed",
+  "diffCheck": "passed",
+  "productionDevExcluded": true,
+  "manual": {
+    "safeRecovery": {
+      "count": 1,
+      "from": [
+        40.37125462857732,
+        5.749599933624268,
+        -9.437735949860445
+      ],
+      "to": [
+        39.15,
+        5.749599933624268,
+        -19.986460000000005
+      ]
+    },
+    "desk": "E once -> desk-22245, sheltered=true; companion nearby-safe-wait, original height 1.05",
+    "rise": "quake ended, E -> preparation.stood=true, active, controls unlocked",
+    "stairs": "automatic central stairs; treads and Pio visible; downward pitch -0.6798; first-floor yaw pi/pitch0 and controls restored"
+  },
+  "limitation": "Original desk clearance 0.834m is below unchanged Pio height 1.05m; safe nearby wait used, no scaling or clipping. Crouched pose resources needed for genuine full under-desk shelter."
+}

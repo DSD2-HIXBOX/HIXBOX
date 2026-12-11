@@ -1,7 +1,7 @@
 import {
-  Color, DepthTexture, DoubleSide, InstancedMesh, Mesh, MeshBasicMaterial, MeshDepthMaterial, SkinnedMesh,
+  Color, Frustum, Matrix4, Sphere, PerspectiveCamera, DepthTexture, DoubleSide, InstancedMesh, Mesh, MeshBasicMaterial, MeshDepthMaterial, SkinnedMesh,
   NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial,
-  Vector2, Vector4, WebGLRenderTarget,
+  Vector2, Vector3, Vector4, WebGLRenderTarget,
 } from 'three';
 import { timing } from './config.js';
 
@@ -43,12 +43,13 @@ const fragmentShader = `
   uniform float glow;
   uniform float nearPlane;
   uniform float farPlane;
+  uniform float sceneFarPlane;
   uniform float orthographic;
   varying vec2 uvAtPixel;
 
-  float viewDepth(float depth) {
-    if (orthographic > .5) return mix(nearPlane, farPlane, depth);
-    return (nearPlane * farPlane) / (farPlane - depth * (farPlane - nearPlane));
+  float viewDepth(float depth, float farAt) {
+    if (orthographic > .5) return mix(nearPlane, farAt, depth);
+    return (nearPlane * farAt) / (farAt - depth * (farAt - nearPlane));
   }
 
   void main() {
@@ -61,7 +62,7 @@ const fragmentShader = `
         (texture2D(mask, uv + vec2(0., seam.y)).a > .01 &&
          texture2D(mask, uv - vec2(0., seam.y)).a > .01)) discard;
 
-    float wall = viewDepth(texture2D(sceneDepth, uv).x);
+    float wall = viewDepth(texture2D(sceneDepth, uv).x, sceneFarPlane);
     float core = 0.;
     float nearGlow = 0.;
     float farGlow = 0.;
@@ -73,7 +74,7 @@ const fragmentShader = `
         vec2 tap = uv + dir * radius * pixel;
         vec4 sampleMask = texture2D(mask, tap);
         if (sampleMask.a < .01) continue;
-        float source = viewDepth(texture2D(maskDepth, tap).x);
+        float source = viewDepth(texture2D(maskDepth, tap).x, farPlane);
         // Small world-space tolerance avoids hiding the rim against its own mesh.
         if (source > wall + .025) continue;
         float emphasis = sampleMask.r;
@@ -97,7 +98,7 @@ const fragmentShader = `
 
 export function createOutlines(color, resolveMesh = target => target) {
   const entries = new Map();
-  const maskScene = new Scene();
+  const maskScene = new Scene();const frustum=new Frustum(),projection=new Matrix4(),sphere=new Sphere(),depthCamera=new PerspectiveCamera();
   const overlay = new Scene();
   const screen = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const mask = makeTarget();
@@ -111,7 +112,7 @@ export function createOutlines(color, resolveMesh = target => target) {
       mask: { value: mask.texture }, maskDepth: { value: mask.depthTexture },
       sceneDepth: { value: depth.depthTexture }, pixel: { value: new Vector2(1, 1) },
       tint: { value: new Color(color) }, thickness: { value: outlineDefaults.thickness }, glow: { value: outlineDefaults.glow },
-      nearPlane: { value: .1 }, farPlane: { value: 100 }, orthographic: { value: 0 },
+      nearPlane: { value: .1 }, farPlane: { value: 100 }, sceneFarPlane: { value: 100 }, orthographic: { value: 0 },
     },
     vertexShader: `
       varying vec2 uvAtPixel;
@@ -188,15 +189,18 @@ export function createOutlines(color, resolveMesh = target => target) {
 
   function render(renderer, scene, camera) {
     if (!entries.size || renderer.xr?.isPresenting) return;
+    camera.updateWorldMatrix(true,false);frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));let visibleCount=0,depthLimit=camera.near+1;
     for (const { material, proxies, opacity, emphasis } of entries.values()) {
       material.opacity = opacity;
       material.color.setRGB(emphasis, 0, 0);
       for (const { source, proxy } of proxies) {
-        proxy.visible = opacity > 0 && isVisible(source, camera);
+        proxy.visible = opacity > 0 && isVisible(source, camera);if(proxy.visible){if(!source.geometry.boundingSphere)source.geometry.computeBoundingSphere();sphere.copy(source.geometry.boundingSphere).applyMatrix4(source.matrixWorld);proxy.visible=frustum.intersectsSphere(sphere);if(proxy.visible){visibleCount++;depthLimit=Math.max(depthLimit,sphere.center.distanceTo(camera.getWorldPosition(new Vector3()))+sphere.radius+.1);}}
         proxy.matrixWorld.copy(source.matrixWorld);
         if (source.isSkinnedMesh) proxy.bindMatrixInverse.copy(source.bindMatrixInverse);
       }
     }
+    if(!visibleCount)return;
+    depthCamera.copy(camera,false);depthCamera.far=Math.min(camera.far,depthLimit);depthCamera.updateProjectionMatrix();blend.uniforms.sceneFarPlane.value=depthCamera.far;
     renderer.getViewport(viewport);
     const { z: width, w: height } = viewport;
     if (width < 1 || height < 1) return;
@@ -224,7 +228,7 @@ export function createOutlines(color, resolveMesh = target => target) {
       scene.overrideMaterial = depthMaterial;
       renderer.setRenderTarget(depth);
       renderer.clear();
-      renderer.render(scene, camera);
+      renderer.render(scene, camera.isPerspectiveCamera?depthCamera:camera);
     } finally {
       scene.background = background;
       scene.overrideMaterial = overrideMaterial;

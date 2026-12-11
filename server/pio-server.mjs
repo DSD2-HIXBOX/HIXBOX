@@ -20,11 +20,12 @@ export function createPioServer({env=process.env,site=null}={}){
    if(recent.length>=(Number(env.PIO_RATE_LIMIT_PER_MIN)||30)){send(res,429,{code:'rate-limited',error:'잠시 뒤 다시 시도하세요.'});return;}recent.push(now);
    const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>100000){send(res,413,{code:'body-too-large'});return;}chunks.push(chunk);}
    let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{send(res,400,{code:'bad-request'});return;}
+   const cancellation=new AbortController();res.once('close',()=>{if(!res.writableEnded)cancellation.abort();});
    let out;
-   if(url.pathname==='/api/pio/chat')out=await chat(body.messages,env);
+   if(url.pathname==='/api/pio/chat')out=await chat(body.messages,env,{signal:cancellation.signal});
    else if(url.pathname==='/api/pio/tts')out=await synthesizeSpeech(body.text,body.options,env);
    else {send(res,404,{code:'not-found'});return;}
-   send(res,out.status,out.body);return;
+   if(!res.destroyed)send(res,out.status,out.body);return;
   }
   if(!site||!['GET','HEAD'].includes(req.method)){send(res,404,{code:'not-found'});return;}
   const base=path.resolve(site),relative=decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname);
@@ -39,5 +40,5 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
  if(fs.existsSync(path.join(ROOT,'.env')))process.loadEnvFile(path.join(ROOT,'.env'));
  const args=process.argv.slice(2),arg=name=>args.includes(name)?args[args.indexOf(name)+1]:null;
  const site=arg('--site')?path.resolve(ROOT,arg('--site')):null,port=Number(arg('--port')||process.env.PIO_PORT)||8787;
- createPioServer({site}).listen(port,'127.0.0.1',()=>console.log(`HIXBOX 삐오 http://127.0.0.1:${port} · AI ${process.env.ANTHROPIC_API_KEY?'키 설정됨 · 실제 응답 미확인':'키 없음 · AI 대화 불가'}`));
+ createPioServer({site}).listen(port,'127.0.0.1',()=>console.log(`HIXBOX 삐오 http://127.0.0.1:${port} · AI ${process.env.GEMINI_API_KEY?'키 설정됨 · 실제 응답 미확인':'키 없음 · AI 대화 불가'}`));
 }

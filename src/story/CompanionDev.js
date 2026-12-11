@@ -1,0 +1,6 @@
+import {Vector3} from 'three';
+export function installCompanionDev({session,agent,rig,pc,reset,collision,quake}){
+ const host=document.querySelector('#earthquake-dev');if(!host||!agent)return;
+ const button=document.createElement('button');button.textContent='검증: 삐오 뒤처짐 안전 복귀';button.onclick=()=>{reset();const p=new Vector3(40.4,5.7496,-19),behind=new Vector3(40.4,5.7496,-9);if(collision.blocked(...p.toArray())||collision.blocked(...behind.toArray()))return;rig.position.copy(p);pc.yaw=0;pc.pitch=0;pc.applyView();pc.keys.clear();agent.world.reset({resume:true});const n=agent.world.nav;n.position.copy(behind);n.visible=n.placed=true;n.lastPlayer=p.clone();n.direction.set(0,0,-1);n.setMode('lead');agent.enter();session.start();session.introPhase('free',{freeSeconds:0});document.activeElement?.blur();};host.append(button);
+ const output=document.createElement('pre');output.id='companion-diagnostics';host.append(output);const timer=setInterval(()=>{const state=agent.world.getState();output.textContent=JSON.stringify({player:rig.position.toArray(),yaw:pc.yaw,pitch:pc.pitch,viewLocked:!!pc.viewLocked,movementLocked:!!pc.movementLocked,pio:state,recovery:state.recovery,shelter:quake.companion.state});},200);window.addEventListener('pagehide',()=>clearInterval(timer),{once:true});
+}

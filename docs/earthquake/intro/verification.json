@@ -1,0 +1,30 @@
+{
+  "branch": "earthquake",
+  "uploaded": false,
+  "fullRegression": {
+    "pass": 176,
+    "fail": 0
+  },
+  "afterMicStateFix": {
+    "targetedPass": 12,
+    "build": "passed"
+  },
+  "actualBrowser": {
+    "questionCaption": "verified",
+    "questionFinishedBeforeFreeTimer": true,
+    "continuousMicListeningState": true,
+    "freeSecondsAtTransition": 30,
+    "micStoppedAtQuake": true,
+    "aiConfigured": false,
+    "actualAiResponseVerified": false,
+    "actualUserUtteranceVerified": false
+  },
+  "mockTests": [
+    "full dialog history passed to provider interface",
+    "silence retries independent of movement",
+    "pause-aware 30s clock",
+    "pending AI response discarded after emergency",
+    "microphone self-echo ignored"
+  ],
+  "requiredForCompletionOfLiveAiTest": "Set ANTHROPIC_API_KEY in ignored server .env, restart dev:pio, verify a real user utterance and upstream AI response."
+}

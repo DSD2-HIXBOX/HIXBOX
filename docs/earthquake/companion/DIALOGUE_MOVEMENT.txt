@@ -1,0 +1,48 @@
+2026-12-10 / earthquake only / no commit or push
+
+Implemented
+- Exact requested introduction, unchanged first question and authoritative 30-second clock.
+- Contextual AI rules: unrestricted INTRO and completed-safe-zone chat; semantic safety/defer policy during evacuation. Removed active keyword routing.
+- Independent, silent emergency-reaction preparation at 24–28.5 seconds (at most two requests). Only a ready response for the current dialogue revision can be used. Pending/failed/stale response uses immediate fixed Korean reaction. Normal AI voice and requests stop at the engine-controlled quake transition. Original mandatory safety instruction retains priority.
+- Versioned fixed-speech priority prevents a late previous utterance from reopening conversation over newer mandatory speech. Existing Korean TTS and subtitle channel retained.
+- Safe result-screen V-key chat works despite the result modal pausing movement; actual pause/settings still suspend conversation.
+- Personal distance: collision-safe retreat below 1.65m toward 1.95m, minimum player approach 1.2m on connected same-floor space. Only player-input collision temporarily receives the actor obstacle; no permanent change to school collision. Movement/door-aware sight cache avoids repeat checks while stationary.
+- Existing 4.2m/s cap, safe recovery cooldown, swept collision and navigation retained. Lead speed floor adjusted. Recovery can catch up while conversing without camera-only relocation.
+- Authored front door opens: Pio can cross while player is still inside (previously required player corridor completion first).
+- Corridor guidance stops after player stops, resumes on translation; existing central-stair/aftershock/exit/field route preserved.
+- School GLBs, original nine PNG assets, .env, voice choice and mandatory STEP02–07 lines unchanged.
+
+Files touched for this request (earlier uncommitted changes preserved)
+src/agents/pio/PioBrain.js
+src/agents/pio/index.js
+src/agents/pio/prompt.js
+src/common-ui/index.js (read-only page getter only; no design change)
+src/explore/main.js
+src/input/PCInput.js
+src/story/IntroConversation.js
+src/story/DialoguePolicy.js (new)
+src/story/EmergencyReaction.js (new)
+src/story/PioPersonalSpace.js (new)
+src/story/PioBridge.js
+src/story/PioUIChannel.js
+src/story/PioWorldSprite.js
+src/story/PioNavigation.js
+src/story/FrontDoorGuide.js
+src/story/EarthquakeQuake.js
+src/story/EarthquakeRoute.js
+src/story/EarthquakeFinale.js
+tests/front-door-guide.test.js
+tests/pio-context-space.test.js (new)
+
+Verification
+- npm test: 185/185 passed, including authoritative STEP01–07 flow, real classroom/doors/stairs/exits/playground route and original sprite bytes.
+- Final sight-cache optimization: targeted dialogue/personal-space/front-door tests 7/7 passed.
+- npm run build passed after final source changes.
+- git diff --check passed.
+- Production client bundles exclude earthquake-dev and installPioDev. Actual API key value absent from bundles (checked without printing it).
+- Browser: exact intro subtitle and speech state, 1.89m stopped distance; walking forward yielded smoothly at roughly 1.94m.
+- Browser: aftershock stopped Pio; central stair automatic descent reached floor1, camera pitch moved downward with bounded turns and restored original yaw/pitch plus controls at floor1.
+- Browser reached STEP06 and opened STEP07 field verification state. The manual field-arrival/result check was interrupted by browser timeout; automated field-arrival/result/restart tests passed. Do not describe this as a full uninterrupted manual STEP01–07 run.
+- API key is configured, but live requests in this session returned local HTTP502/upstream-error, HTTP504/upstream-unreachable and HTTP502/invalid-reply. Actual successful contextual AI conversation is NOT verified in this run. No provider/model/key/billing switch or automatic paid fallback.
+- Browser reported mic-denied: real spoken microphone input is NOT verified. Existing simulated transcript/voice-hold tests passed.
+- Normal preview http://127.0.0.1:5173/ left open with Start enabled. npm run dev:pio stays running.

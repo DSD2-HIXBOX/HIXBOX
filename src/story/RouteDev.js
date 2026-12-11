@@ -2,7 +2,7 @@ import {Vector3} from 'three';
 // This module is dynamically imported only in Vite DEV + ?dev=1.
 export function installRouteDev({session,preparation,route,reset,rig,camera,pc,collision,agent}){
  const host=document.querySelector('#earthquake-dev');if(!host)return;
- const button=(label,run)=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>{run();document.activeElement?.blur();};host.append(b);};
+ const button=(label,run)=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>{const scheduler=session.transitionScheduler;session.transitionScheduler=null;try{run();document.activeElement?.blur();}finally{session.transitionScheduler=scheduler;}};host.append(b);};
  const place=(x,z,y=5.7496,yaw=0,pitch=0)=>{if(collision.blocked(x,y,z))return false;rig.position.set(x,y,z);pc.yaw=yaw;pc.pitch=pitch;pc.applyView();pc.keys.clear();return true;};
  button('STEP 05 재실행',()=>{reset();session.start();session.debugQuake(4);preparation.skipBriefing();place(40.4,-2.7);session.finishPreparation({debug:true});agent?.enter();});
  button('STEP 05 안내 건너뛰기',()=>{preparation.interrupt();session.routeBriefed();});

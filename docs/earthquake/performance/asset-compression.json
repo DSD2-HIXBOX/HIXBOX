@@ -1,0 +1,11 @@
+{
+  "originalBytes": 189289588,
+  "glbBytes": 173853740,
+  "transportBytes": 99610039,
+  "deduplicatedBytes": 15417615,
+  "sharedAccessors": 6125,
+  "sharedBufferViews": 6125,
+  "geometryQuantized": false,
+  "imageBytesChanged": false,
+  "sha256": "fd326f0fc07dbf22951e3d377c7c03947d31e752605c9b512a960f30ade838ae"
+}

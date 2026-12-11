@@ -10,12 +10,14 @@ import { PIO_SYSTEM_PROMPT, buildTurn, parseReply } from "./prompt.js";
 
 export function createBrain({ ai, systemPrompt = PIO_SYSTEM_PROMPT, keepTurns = 12, maxNudges = 2 } = {}) {
   let provider = ai || null;
+  let revision = 0, pendingTurn = null;
   let history = [];          // AI에게 보여 줄 지난 주고받기
   let stage = null;          // 지금 스토리 단계(게임이 알려 준 것)
   let nudges = [];           // 조용할 때 먼저 건넬 말(대답과 함께 미리 받아 둠)
   let controller = null;     // 진행 중인 요청을 끊는 손잡이
 
   function remember(userTurn, assistantLine) {
+    revision++;
     history.push({ role: "user", content: userTurn }, { role: "assistant", content: assistantLine });
     if (history.length > keepTurns * 2) history = history.slice(-keepTurns * 2);
   }
@@ -23,6 +25,17 @@ export function createBrain({ ai, systemPrompt = PIO_SYSTEM_PROMPT, keepTurns = 
   return {
     setProvider(next) { provider = next || null; },
     get hasProvider() { return !!provider; },
+    get revision(){return revision;},
+    // Prepare a short reaction independently; never speak, advance story or mutate history.
+    async prepareEvent(text,{stage:context=stage,signal}={}){
+      if(!provider)throw {code:'no-ai'};
+      const messages=[...history];
+      if(pendingTurn)messages.push({role:'user',content:pendingTurn},{role:'assistant',content:'(답변을 준비하는 중)'});
+      messages.push({role:'user',content:buildTurn({stage:context,kind:'event',text})});
+      const raw=await provider.complete({system:systemPrompt,messages,signal});
+      if(signal?.aborted)throw {code:'cancelled'};
+      const reply=parseReply(raw);if(!reply)throw {code:'ai-bad-reply'};return reply;
+    },
 
     setStage(next) { stage = next || null; nudges = []; },
     get stage() { return stage; },
@@ -36,6 +49,7 @@ export function createBrain({ ai, systemPrompt = PIO_SYSTEM_PROMPT, keepTurns = 
       if (controller) controller.abort();
       const my = controller = new AbortController();
       const turn = buildTurn({ stage, kind, text, action });
+      revision++;pendingTurn=turn;
       let raw;
       try {
         raw = await provider.complete({
@@ -47,7 +61,7 @@ export function createBrain({ ai, systemPrompt = PIO_SYSTEM_PROMPT, keepTurns = 
         if (my.signal.aborted) throw { code: "cancelled", message: "요청이 중단됨" };
         throw { code: (e && e.code) || "ai-failed", message: (e && e.message) || "AI 응답 실패", detail: e };
       } finally {
-        if (controller === my) controller = null;
+        if (controller === my) {controller = null;pendingTurn=null;}
       }
       if (my.signal.aborted) throw { code: "cancelled", message: "요청이 중단됨" };
       const reply = parseReply(raw);
@@ -70,6 +84,7 @@ export function createBrain({ ai, systemPrompt = PIO_SYSTEM_PROMPT, keepTurns = 
     /** 대화 기록과 받아 둔 말을 지움. keepStage가 아니면 단계 정보도 지움 */
     reset({ keepStage = false } = {}) {
       if (controller) controller.abort();
+      revision++;pendingTurn=null;
       history = [];
       nudges = [];
       if (!keepStage) stage = null;

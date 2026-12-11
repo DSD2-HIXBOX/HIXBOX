@@ -1,0 +1,17 @@
+대사 중복 수정 / earthquake / 2026-12-11
+확인:
+지진 발생 시 quake_started의 짧은 긴급 반응과 quake_guidance의 전체 안전 안내가 따로 발화되어 두 문장에서 '지진이야'가 반복됨.
+교실→복도 이동 안내는 preparation_completed에서 실행. 동일 안내 큐/직접발화에 단계별 중복 방지가 없어 중복 요청 시 재생/자막이 다시 시작될 수 있었음. 복도 문장 자체의 두 번째 독립 호출처는 발견하지 못했으므로 해당 현상의 단일 원인을 확정하지 않음.
+AI 자동 stage/action/event 발화는 기존부터 speak:false, idle도 비활성. 일반 AI가 같은 스토리 대사를 그대로 답하는 경우를 막는 출력 가드는 없었음.
+
+수정:
+짧은 지진 감탄 발화 경로를 중복으로 제거하고, 기존 전체 '지진이야! 튼튼한 책상 아래로 들어가 머리와 몸을 보호해!'를 한 번 안내. 긴급 모션/미션/효과음 및 대사 문자열 자체 유지. 즉 별도 짧은 '어? 잠깐! 지진이야!'는 자동 중복 재생하지 않음.
+StorySpeechLedger로 단계+정규화된 전체 문장 키 사용. 큐 등록/재생 시작 전에 기록. 재생 중 중복 요청은 같은 Promise 반환, 재생 완료/실패 후에도 같은 단계에서 재요청 방지. 중복 요청이 현재 음성을 stop시키지 않게 emergency의 선행 stop 제거.
+preparation의 공통 announce 큐에도 적용해 복도·가방·경로·출구·결과 문장이 중복 적재되지 않게 함. 동일 자막id 중복 이벤트도 출력 전에 차단.
+AI 답변이 현재 단계에서 이미 안내한 스토리 문장과 완전히 동일하면 음성·자막 생성 전에 차단. AI API/응답 생성/대사내용/목소리설정은 변경하지 않음.
+서로 다른 안전교육 문장이 같은 '잘했어'로 시작하는 경우에는 통째로 삭제하지 않음(가방 착용/복도 도착/계단 선택/최종 도착은 서로 다른 안내). 변경 범위는 동일 대사와 중복 경로 제거.
+session_restarted 및 quake_debug_restart에 전체 발화기록 초기화. 이전 회차 음성/자막 완료 콜백 세대가드는 기존대로 유지.
+검증: 관련 자동테스트49개(단계흐름/오답/예외/최종결과/자막중복/동일단계동시요청/재체험초기화) 통과. 빌드 성공. 이번에는 STEP01~07 전체 수동 음성 청취를 수행하지 않음.
+주요파일: StorySpeechLedger.js(신규), PioBridge.js, PioUIChannel.js, EarthquakePreparation.js, EarthquakeQuake.js, src/agents/pio/index.js, tests/story-speech-ledger.test.js 및 pio-integration.test.js.
+백업 /Users/jinseulgi/Desktop/HIXBOX_대사중복_수정전_20261211/
+Git 커밋/푸시/브랜치 변경 없음.

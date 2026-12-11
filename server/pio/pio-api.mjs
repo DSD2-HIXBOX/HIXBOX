@@ -1,87 +1,36 @@
-// 삐오 서버 쪽 로직 — API 키가 필요한 일을 브라우저 대신 해 줌.
-// 웹 서버 종류와 상관없는 순수 함수라서, 다른 서버(Express, 서버리스 함수 등)로 옮길 때 이 파일만 가져가면 됨.
-//
-//   chat(messages, env)            : 대화 기록을 받아 Claude API(Anthropic Messages API)에 물어보고 글을 돌려줌
-//   synthesizeSpeech(text, o, env) : 글 → 음성. 삐오 전용 목소리를 붙일 자리(아직 구현되지 않음)
-
-import { PIO_SYSTEM_PROMPT } from "../../src/agents/pio/prompt.js";
-
-const LIMITS = { maxMessages: 40, maxChars: 2000 };
-
-/** 브라우저가 보낸 대화 기록이 약속한 모양인지 확인. 문제가 있으면 이유(문자열), 없으면 null */
-export function validateMessages(messages) {
-  if (!Array.isArray(messages) || messages.length === 0) return "messages는 비어 있지 않은 배열이어야 함";
-  if (messages.length > LIMITS.maxMessages) return `messages가 너무 많음(최대 ${LIMITS.maxMessages})`;
-  for (const m of messages) {
-    if (!m || (m.role !== "user" && m.role !== "assistant")) return "role은 user 또는 assistant여야 함";
-    if (typeof m.content !== "string" || !m.content.trim()) return "content는 비어 있지 않은 문자열이어야 함";
-    if (m.content.length > LIMITS.maxChars) return `content가 너무 김(최대 ${LIMITS.maxChars}자)`;
-  }
-  if (messages[0].role !== "user" || messages[messages.length - 1].role !== "user") return "대화는 user로 시작하고 user로 끝나야 함";
-  return null;
+// Server-only text generation. Voice providers remain independent.
+import {PIO_SYSTEM_PROMPT,parseReply} from '../../src/agents/pio/prompt.js';
+export const GEMINI_MODEL='gemini-3.1-flash-lite';
+const ENDPOINT='https://generativelanguage.googleapis.com/v1beta/models/';
+const LIMITS={maxMessages:40,maxChars:2000};
+const modelFor=env=>env.PIO_GEMINI_MODEL||GEMINI_MODEL;
+export function validateMessages(messages){
+ if(!Array.isArray(messages)||!messages.length)return 'messages must be a non-empty array';
+ if(messages.length>LIMITS.maxMessages)return 'Too many messages';
+ for(const m of messages){if(!m||!['user','assistant'].includes(m.role))return 'Invalid role';if(typeof m.content!=='string'||!m.content.trim()||m.content.length>LIMITS.maxChars)return 'Invalid message content';}
+ if(messages[0].role!=='user'||messages.at(-1).role!=='user')return 'Conversation must start and end with user';
+ return null;
 }
-
-/**
- * Claude에게 묻기. 시스템 프롬프트는 서버가 붙임(브라우저가 바꿀 수 없음 → 이 창구를 다른 용도로 쓰기 어렵게 함).
- * @returns {{ status:number, body:object }}
- */
-export async function chat(messages, env = process.env) {
-  const problem = validateMessages(messages);
-  if (problem) return { status: 400, body: { error: problem, code: "bad-request" } };
-
-  const apiKey = env.ANTHROPIC_API_KEY;
-  if (!apiKey) return { status: 503, body: { error: "서버에 ANTHROPIC_API_KEY가 설정되지 않음", code: "no-api-key" } };
-
-  const baseUrl = (env.ANTHROPIC_BASE_URL || "https://api.anthropic.com").replace(/\/$/, "");
-  let res;
-  try {
-    res = await fetch(`${baseUrl}/v1/messages`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01"
-      },
-      body: JSON.stringify({
-        model: env.PIO_MODEL || "claude-haiku-5-5",
-        max_tokens: Number(env.PIO_MAX_TOKENS) || 1024,
-        system: PIO_SYSTEM_PROMPT,
-        messages: messages.map((m) => ({ role: m.role, content: m.content }))
-      }),
-      signal: AbortSignal.timeout(Number(env.PIO_AI_TIMEOUT_MS) || 20000)
-    });
-  } catch (e) {
-    return { status: 504, body: { error: "Claude API에 연결하지 못함", code: "upstream-unreachable" } };
-  }
-
-  let data = null;
-  try { data = await res.json(); } catch (e) { /* 본문이 JSON이 아님 */ }
-  if (!res.ok) {
-    // 키·요금·모델 이름 문제는 여기로 옴. 자세한 내용은 서버 기록에만 남기고 브라우저에는 요약만 보냄
-    console.error("[pio] Claude API 오류", res.status, data && data.error);
-    return { status: 502, body: { error: `Claude API 오류(${res.status})`, code: "upstream-error", upstreamStatus: res.status } };
-  }
-  const text = Array.isArray(data && data.content)
-    ? data.content.filter((block) => block.type === "text").map((block) => block.text).join("")
-    : "";
-  if (!text.trim()) return { status: 502, body: { error: "Claude가 빈 대답을 돌려줌", code: "empty-reply" } };
-  return { status: 200, body: { text } };
+export function health(env=process.env){return {ok:true,provider:'gemini',ai:!!env.GEMINI_API_KEY,keyConfigured:!!env.GEMINI_API_KEY,model:modelFor(env),modelSupported:modelFor(env)===GEMINI_MODEL,tts:false,automaticPaidFallback:false,accountTier:'unverified'};}
+export async function chat(messages,env=process.env,{signal}={}){
+ const problem=validateMessages(messages);if(problem)return {status:400,body:{error:problem,code:'bad-request'}};
+ if(!env.GEMINI_API_KEY)return {status:503,body:{error:'서버에 GEMINI_API_KEY가 설정되지 않았습니다.',code:'no-api-key'}};
+ const model=modelFor(env);if(model!==GEMINI_MODEL)return {status:400,body:{error:'확인된 무료 Flash 모델 설정을 사용해 주세요.',code:'unsupported-model'}};
+ let response;
+ try{response=await fetch(ENDPOINT+model+':generateContent',{
+  method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':env.GEMINI_API_KEY},
+  body:JSON.stringify({systemInstruction:{parts:[{text:PIO_SYSTEM_PROMPT}]},contents:messages.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{maxOutputTokens:Math.min(2048,Math.max(256,Number(env.PIO_MAX_TOKENS)||1024)),thinkingConfig:{thinkingLevel:'low'},responseMimeType:'application/json',responseJsonSchema:{type:'object',properties:{actions:{type:'array',maxItems:2,items:{type:'object',properties:{name:{type:'string',enum:['open_exit_door','guide_to_exit','wait_near_exit']},target:{type:'string'}},required:['name','target']}},say:{type:'string'},motion:{type:'string',enum:['none','greet','warn']},nudges:{type:'array',items:{type:'string'},maxItems:2}},required:['say','motion','nudges','actions']}}}),
+  signal:AbortSignal.any([AbortSignal.timeout(Math.min(60000,Math.max(1000,Number(env.PIO_AI_TIMEOUT_MS)||20000))),...(signal?[signal]:[])]),redirect:'error'
+ });}catch{return {status:504,body:{error:'Gemini API에 연결하지 못했습니다.',code:'upstream-unreachable'}};}
+ // Never log upstream error text, request objects or credentials.
+ if(!response.ok){if(response.status===429)return {status:429,body:{error:'Gemini 무료 사용량 또는 요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요. 유료 API로 전환하지 않습니다.',code:'quota-exceeded',upstreamStatus:429}};
+  return {status:502,body:{error:response.status===401||response.status===403?'Gemini 키 권한 또는 API 사용 설정을 확인해 주세요.':`Gemini API 요청 실패(${response.status})`,code:'upstream-error',upstreamStatus:response.status}};}
+ let data;try{data=await response.json();}catch{return {status:502,body:{error:'Gemini 응답을 읽지 못했습니다.',code:'invalid-reply'}};}
+ const candidate=data.candidates?.[0];if(data.promptFeedback?.blockReason||candidate?.finishReason==='SAFETY')return {status:422,body:{error:'안전 정책에 따라 응답이 제한되었습니다.',code:'safety-blocked'}};
+ if(candidate?.finishReason&&candidate.finishReason!=='STOP')return {status:502,body:{error:'Gemini 응답이 완성되지 않았습니다.',code:'incomplete-reply'}};
+ const text=(candidate?.content?.parts??[]).filter(p=>!p.thought&&typeof p.text==='string').map(p=>p.text).join('');const reply=parseReply(text);
+ if(!reply)return {status:502,body:{error:'Gemini가 유효한 대화 응답을 반환하지 않았습니다.',code:'invalid-reply'}};
+ return {status:200,body:{text:JSON.stringify(reply)}};
 }
-
-/**
- * 글 → 음성. 삐오 전용 목소리를 붙일 자리 — 아직 구현되지 않았음.
- * 쓰려는 음성 합성 서비스가 정해지면 여기에서 그 서비스의 API를 부르고
- *   return { status: 200, audio: <ArrayBuffer 또는 Buffer>, contentType: "audio/mpeg" };
- * 모양으로 돌려주면 됨. 키는 env.PIO_TTS_API_KEY, 목소리 번호는 env.PIO_TTS_VOICE_ID에서 읽을 것.
- */
-export async function synthesizeSpeech(text, options = {}, env = process.env) {
-  return {
-    status: 501,
-    body: { error: "음성 합성 서비스가 아직 연결되지 않음(server/pio-api.mjs의 synthesizeSpeech 구현 필요)", code: "tts-not-configured" }
-  };
-}
-
-/** 서버 상태(브라우저가 키 유무를 알 수 있게). 키 값은 절대 내보내지 않음 */
-export function health(env = process.env) {
-  return { ok: true, ai: !!env.ANTHROPIC_API_KEY, model: env.PIO_MODEL || "claude-haiku-5-5", tts: false };
-}
+// Future AI TTS can be plugged in here without changing chat or browser STT.
+export async function synthesizeSpeech(text,options={},env=process.env){return {status:501,body:{error:'전용 음성 합성 서비스는 아직 연결되지 않았습니다.',code:'tts-not-configured'}};}

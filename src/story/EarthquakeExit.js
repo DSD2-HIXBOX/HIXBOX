@@ -11,11 +11,11 @@ export function createEarthquakeExit({session,world,scene,collision,quake,ui,age
  function wait(){agent?.world.setMode('idle');agent?.world.setWalkWhileSpeaking?.(false);}
  function reset(){obstacles.setVisible(false);guidePhase='inactive';previous.copy(rig.position);seenObstacle.clear();agent?.world.setMovementHold(false);agent?.world.setWalkWhileSpeaking?.(false);}
  const actions=[];for(const d of doors)for(const leaf of d.leaves){const target=leaf.pivot,old=target.userData.onInteract;target.userData.onInteract=(...args)=>{const before=d.open;old?.(...args);if(active()&&before!==d.open)session.exitDoorAction(d.id,d.open);};actions.push({target,old});}
- const off=session.subscribe(({event})=>{
+ const off=session.subscribeRuntime(({event})=>{
   if(['session_restarted','quake_debug_restart'].includes(event.type))reset();
   if(event.type==='exit_started'){preparation.interrupt();previous.copy(rig.position);seenObstacle.clear();obstacles.setVisible(true);ui.warning(null);ui.mission({number:4,title:'학교 건물 밖으로 대피하기',goal:'주변의 위험 요소를 조심하며 출구로 이동하세요.'});agent?.setConversationEnabled(false);preparation.announce(EXIT_LINES.start);lane=pairs[0];guidePhase='to-inner';guideTo([28.55,2.6996,lane.z+.7],EXIT_PATH);}
   if(event.type==='exit_timeout')preparation.announce(EXIT_LINES.timeout);
-  if(event.type==='exit_completed')ui.completeMission();
+  if(event.type==='exit_completed'){guidePhase='complete';ui.completeMission();}
  });
  function updateGuide(){if(!agent)return;const nav=agent.world.nav;
   // Honour the alternate original west doorway if the player opens that lane.
@@ -26,8 +26,8 @@ export function createEarthquakeExit({session,world,scene,collision,quake,ui,age
   if(['to-vestibule','outer-wait'].includes(guidePhase)&&lane.outerDoor.open&&lane.outerDoor.progress>.97){guidePhase='outside';guideTo([24.5,2.6996,lane.z]);}
   if(guidePhase==='outside'&&nav.position.x<25.45){guidePhase='joined';agent.world.setWalkWhileSpeaking?.(false);agent.world.setMode('lead');}
  }
- return {choices,obstacles,get diagnostics(){return {guide:guidePhase,lane:lane.inner,innerOpen:lane.innerDoor.open,innerProgress:lane.innerDoor.progress,outerOpen:lane.outerDoor.open,outerProgress:lane.outerDoor.progress,agent:agent?.world.getState()};},
-  update(dt,running){if(!running||session.state.exit.phase==='inactive')return;updateGuide();if(active()){const crossed=crossedOuterExit(previous,rig.position,doors);if(crossed)session.finishExit(crossed);for(const item of obstacles.items){if(item.box.distanceToPoint(rig.position)<1.8)seenObstacle.add(item.id);if(seenObstacle.has(item.id)&&rig.position.x<item.box.min.x-.3)session.avoidExitObstacle(item.id);}}previous.copy(rig.position);},
+ return {choices,obstacles,agentAction(name){if(!active()||session.state.shaking)return false;if(name==='wait_near_exit'){if(agent.world.nav.position.distanceTo(new T.Vector3(28.55,2.6996,lane.z+.7))>3.5)return false;wait();return true;}if(name==='guide_to_exit'){if(['inactive','complete'].includes(guidePhase))return false;guideTo(guidePhase==='outer-wait'||guidePhase==='to-vestibule'?[26.6,2.6996,lane.z+.7]:guidePhase==='outside'?[24.5,2.6996,lane.z]:[28.55,2.6996,lane.z+.7]);return true;}return false;},get diagnostics(){return {guide:guidePhase,lane:lane.inner,innerOpen:lane.innerDoor.open,innerProgress:lane.innerDoor.progress,outerOpen:lane.outerDoor.open,outerProgress:lane.outerDoor.progress,agent:agent?.world.getState()};},
+  update(dt,running){if(!running||!active())return;updateGuide();if(active()){const crossed=crossedOuterExit(previous,rig.position,doors);if(crossed)session.finishExit(crossed);for(const item of obstacles.items){if(item.box.distanceToPoint(rig.position)<1.8)seenObstacle.add(item.id);if(seenObstacle.has(item.id)&&rig.position.x<item.box.min.x-.3)session.avoidExitObstacle(item.id);}}previous.copy(rig.position);},
   destroy(){off();reset();obstacles.destroy();for(const{target,old}of actions)target.userData.onInteract=old;}
  };
 }

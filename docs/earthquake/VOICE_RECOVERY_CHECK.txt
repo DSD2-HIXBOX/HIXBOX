@@ -1,0 +1,22 @@
+삐오 음성 복구 점검 (earthquake / 2026-12-11)
+수정 파일: src/agents/pio/providers/tts-browser.js, src/agents/pio/PioSpeech.js, src/story/PioBridge.js, src/story/PioDev.js, tests/pio-tts-recovery.test.js.
+코드에서 확인한 결함:
+- pause()가 활성 대사가 없어도 전역 speechSynthesis를 pause. cancel()만으로 전역 pause가 풀리지 않아 새 음성이 대기할 수 있는 구조.
+- createSpeech의 provider 호출을 Promise microtask로 예약한 뒤 중단하더라도 해당 예약이 provider.speak를 실행. 오래된 대사가 새 대사를 cancel할 수 있는 경쟁 상태.
+- 이전 utterance의 콜백이 새 active 참조/타이머를 지울 수 있었음.
+- 종료 이벤트 누락만 처리하고 시작 이벤트가 오지 않는 경우를 정상 재생과 구분하지 않았음.
+
+수정:
+활성 대사가 있을 때만 synth.pause. 중단/재생 시 pause 상태 복구, 이전 요청/콜백 격리, AbortSignal 확인으로 취소한 예약 실행 방지.
+진짜 onstart만 음성 시작으로 기록. 시작 이벤트 미수신 2.5초 및 종료 누락 최대14초에 오류로 종료해 기존 자막 읽기 대체와 다음 단계 진행. 일시정지 중 watchdog 정지. 기존 한국어 선택/속도1.05/피치1.15/볼륨 및 사용자 voiceName 유지.
+필수 대사의 호출 자체는 INTRO~STEP07에 남아 있고 AI 응답 없이 브라우저 provider를 호출함. API/마이크/외형/UI 디자인 변경 없음.
+개발자 기존 음성 상태 출력에 실제 requested/started/completed/error/paused/한국어 음성 개수 추가, 성공 오표시 방지.
+
+검증:
+관련 자동 테스트48개 및 npm run build 통과. 중단된 microtask 대사가 provider를 실행하지 않는지, pause 복구, 이전 콜백 격리, 한국어 지연 목록 로딩, 무응답 실패 및 스토리 회귀 검사 포함. git diff --check 통과.
+실제 앱 내 브라우저: 한국어 voice9개 조회, available=true, paused=false. INTRO 자기소개/질문/지진반응/안전안내/대피성공 대사의 요청은 발생했으나 started=0, tts-start-timeout. 자막 및 INTRO→지진/책상대피 단계는 진행. 따라서 실제 소리 출력 복구 성공으로 판정하지 않음.
+일반 Chrome 비교를 위해 컴퓨터 제어를 시도했으나 제어 연결 자체가 unknown/expired continuation 오류로 실패. 일반 Chrome에서의 실제 출력 및 STEP01~07 전체 음성 수동 검증은 미완료.
+API health: Gemini 키 설정됨, 모델지원=true, 서버TTS=false(기존 브라우저TTS 사용), 실제응답 미확인. 실제 /api/pio/chat 요청 테스트 결과 Gemini upstream503. 이는 별도 API 가용성 문제이며 필수 고정 대사는 API에 의존하지 않음.
+남은 조치: 일반 Chrome에서 http://127.0.0.1:5173/ 을 열어 시작/체험시작을 직접 클릭하고 실제 음성 출력을 확인해야 함. 앱 내 브라우저에서만 실패한다면 해당 Web Speech 실행 환경 문제이며 앱 코드에서 목소리 변경이나 다른TTS를 임의 도입하지 않음.
+원본 백업 /Users/jinseulgi/Desktop/HIXBOX_음성수정전_20261211/
+커밋/푸시/브랜치 변경 없음.

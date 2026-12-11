@@ -1,0 +1,16 @@
+{
+  "originalFile": "assets/school-DULmEnFt.glb",
+  "bytes": 146468900,
+  "sha256": "67152e1e9cf85f171da87aa14c42f7a172ba60dfed25af718bcd3c8521e622f7",
+  "encoding": "gzip",
+  "parts": [
+    {
+      "file": "part-1.bin",
+      "bytes": 20000000
+    },
+    {
+      "file": "part-2.bin",
+      "bytes": 19641419
+    }
+  ]
+}

@@ -152,11 +152,12 @@ export function createPio(options = {}) {
 
   // 한 줄 말하기: 자막 이벤트 → (모션) → 목소리 → 자막 끝 이벤트
   async function deliver(text, { source, motion = "none" }) {
+    if(o.beforeSpeak?.({text,source})?.blocked)return {reason:"duplicate"};
     const id = ++lineToken;
     currentLine = { id, text, source };
     emit("subtitle", { id, text, source });
     if (o.autoMotion && visible && (motion === "greet" || motion === "warn")) character.play(motion).catch(() => {});
-    const pending = speech.speak(text, id);
+    const pending = speech.speak(text, id, {emotion:motion});
     refreshPhase();
     let result = await pending;
     if (["no-tts", "error"].includes(result.reason) && id === lineToken) {
@@ -173,14 +174,17 @@ export function createPio(options = {}) {
 
   // AI에게 물어 대답을 말하게 함
   async function think(kind, payload = {}) {
+    const decisionContext=o.beforeThink?.({kind,payload});if(decisionContext?.blocked)return {ok:false,error:'guidance-priority'};
     if(kind==='child'&&o.beforeAsk){const gate=o.beforeAsk(payload.text);if(gate?.blocked)return {ok:false,error:'guidance-priority'};if(gate?.reply){await api.say(gate.reply);return {ok:true,scripted:true};}}
     if (destroyed) return { ok: false, error: "destroyed" };
+    if(kind==="child"&&thinking)return {ok:false,error:"busy"};
     const my = ++thinkToken;
     speech.stop("replaced");
     setThinking(true);
     try {
-      const reply = await brain.respond({ kind, ...payload });
+      let reply = await brain.respond({ kind, ...payload });
       if (my !== thinkToken) return { ok: false, error: "cancelled" };
+      if(o.onDecision){const decision=await o.onDecision(reply,{kind,payload,context:decisionContext});if(my!==thinkToken||decision?.blocked){if(my===thinkToken)setThinking(false);return {ok:false,error:'stale-decision'};}if(decision?.say)reply={...reply,say:decision.say};}
       emit("reply", { kind, ...reply });
       thinking = false;
       emit("thinking", { active: false });
@@ -319,6 +323,7 @@ export function createPio(options = {}) {
       return think("child", { text: said });
     },
 
+    prepareEvent:(text,options)=>brain.prepareEvent(text,options),
     // 스토리 연결 ----------------------------------------------------------
     /**
      * 스토리 단계 알리기. stage: "shaking" · "shaking.window" · { id, branch } · { id, label, detail, idleMs, stayStillOk }
@@ -438,6 +443,7 @@ export function createPio(options = {}) {
         character: character.state,              // idle | greet | warn | roam
         moving: character.moving,
         turns: brain.historyLength,
+        contextRevision: brain.revision,
         pendingNudges: brain.pendingNudges,
         providers: {
           ai: aiName,

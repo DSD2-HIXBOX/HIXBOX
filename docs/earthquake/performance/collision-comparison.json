@@ -1,0 +1,16 @@
+{
+  "before": {
+    "iterations": 40,
+    "initializationMs": 465.3915830000001,
+    "collisionMs": 2636.7400829999997,
+    "rssMiB": 433.765625,
+    "heapMiB": 98.06769561767578
+  },
+  "after": {
+    "iterations": 40,
+    "initializationMs": 741.492041,
+    "collisionMs": 321.5985419999997,
+    "rssMiB": 455.265625,
+    "heapMiB": 133.94854736328125
+  }
+}

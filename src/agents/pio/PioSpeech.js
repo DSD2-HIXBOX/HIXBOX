@@ -30,7 +30,7 @@ export function createSpeech({ tts, emit }) {
      * 말하기. lineId를 주면 그 번호로 이벤트를 냄. 끝나면 { id, text, reason }으로 풀림 — reason: completed | stopped | replaced | error | no-tts
      * 소리를 낼 수 없어도 거부하지 않음(자막은 이미 나갔으므로 게임이 멈추지 않게).
      */
-    speak(text, lineId) {
+    speak(text, lineId, {emotion="none"}={}) {
       stop("replaced");
       const id = lineId ?? ++counter;        // 자막과 같은 번호를 쓰면 바깥에서 짝을 맞추기 쉬움
       if (!this.available) {
@@ -62,8 +62,8 @@ export function createSpeech({ tts, emit }) {
           emit("speechstart", { id, text });
         };
         Promise.resolve()
-          .then(() => provider.speak(text, { onStart, signal: controller.signal }))
-          .then(() => { onStart(); end("completed"); },
+          .then(() => controller.signal.aborted ? undefined : provider.speak(text, { onStart, signal: controller.signal, emotion }))
+          .then(() => { end(controller.signal.aborted ? "stopped" : "completed"); },
                 (e) => { if (controller.signal.aborted) end("stopped"); else end("error", e); });
       });
     },

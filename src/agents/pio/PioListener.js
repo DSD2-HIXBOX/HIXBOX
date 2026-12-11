@@ -22,6 +22,7 @@ export function createListener({ stt, emit, onUtterance }) {
   let held = false;          // 삐오가 말하는 중이라 잠깐 멈춰 둔 상태
   let active = false;        // 지금 실제로 듣는 중인지
   let restartTimer = 0;
+  let generation=0,emptyEnds=0;
   let fatal = false;         // 권한 거부처럼 다시 시도해도 안 되는 오류가 났는지
 
   function setActive(next) {
@@ -33,26 +34,29 @@ export function createListener({ stt, emit, onUtterance }) {
   function begin() {
     clearTimeout(restartTimer);
     if (!provider || !enabled || held || active || fatal) return;
+    const token=++generation;
     setActive(true);
     let heard = false;
     try {
       const started = provider.start({
-        onPartial: (text) => { if (text) emit("transcript", { text, final: false }); },
+        onPartial: (text) => { if (token===generation&&text&&!held&&enabled) emit("transcript", { text, final: false }); },
         onFinal: (text) => {
           const said = String(text || "").trim();
-          if (!said || held || !enabled) return;
-          heard = true;
+          if (token!==generation||!said || held || !enabled) return;
+          heard = true;emptyEnds=0;
           emit("transcript", { text: said, final: true });
           if (mode === "once") enabled = false;
           onUtterance(said);
         },
         onEnd: () => {
+          if(token!==generation)return;
           setActive(false);
           if (mode === "once" && !heard) enabled = false;
           // 계속 듣기: 말이 없어 끝났으면 잠깐 뒤 다시 들음
-          if (enabled && !held && !fatal) restartTimer = setTimeout(begin, 250);
+          if (enabled && !held && !fatal) restartTimer = setTimeout(begin, heard?250:Math.min(8000,500*2**Math.min(4,emptyEnds++)));
         },
         onError: (err) => {
+          if(token!==generation)return;
           const code = (err && err.code) || "stt-failed";
           if (code === "mic-denied" || code === "mic-unavailable") { fatal = true; enabled = false; }
           emit("error", { code, message: (err && err.message) || "음성 인식 오류", detail: err });
@@ -74,9 +78,11 @@ export function createListener({ stt, emit, onUtterance }) {
 
   function halt() {
     clearTimeout(restartTimer);
+    generation++;
     if (!active || !provider) return;
     // 듣던 말은 버림(삐오 자신의 목소리나 끊긴 말이 질문으로 들어오지 않게). abort가 없으면 stop을 씀
-    try { (provider.abort || provider.stop).call(provider); } catch (e) { /* 이미 멈춘 경우 */ }
+    try { (provider.abort || provider.stop).call(provider); } catch (e) { /* already stopped */ }
+    setActive(false);
   }
 
   return {

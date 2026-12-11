@@ -1,10 +1,10 @@
-// AI 제공자: 우리 서버를 거쳐 Claude API(Anthropic Messages API)를 부름.
+// AI 제공자: 우리 서버를 거쳐 Gemini API를 부름.
 // API 키는 서버(server/server.mjs)의 환경변수에만 있고, 브라우저에는 오지 않음.
 // 시스템 프롬프트도 서버가 붙이므로, 여기서는 대화 내용(messages)만 보냄.
 
 export function aiProxy({ endpoint = "/api/pio/chat", timeoutMs = 20000, headers = {} } = {}) {
   return {
-    name: "claude-api-proxy",
+    name: "gemini-api-proxy",
     async complete({ messages, signal }) {
       const timer = new AbortController();
       const timeout = setTimeout(() => timer.abort(), timeoutMs);

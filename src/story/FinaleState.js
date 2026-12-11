@@ -1,0 +1,10 @@
+import {inSafeGround} from './SafeGround.js';
+import {evaluateEarthquake} from './EarthquakeEvaluation.js';
+export const FINALE_SPEECH_TIMEOUT=12;
+export function createFinaleState(enabled=false){return {enabled,phase:'inactive',elapsed:0,arrived:false,arrivalProtection:null,bagReleased:false,celebrationElapsed:0,speechResult:null,evaluation:null};}
+export const finaleMethods={
+ beginFinale(){const f=this.state.finale;if(!f.enabled||f.phase!=='inactive'||!this.state.exit.exited)return false;f.phase='walking';this.state.stage=7;this.state.stageName='안전 구역 도착 및 결과 평가';this.state.stageElapsed=0;this.state.completed=false;this.emit('finale_started');return true;},
+ arriveSafeGround(position){const f=this.state.finale;if(f.phase!=='walking'||!inSafeGround(position)||!this.state.exit.exited)return false;f.phase='celebrating';f.celebrationElapsed=0;f.arrived=true;f.arrivalProtection={bagId:this.state.preparation.bagId,mode:this.state.preparation.headProtection};f.bagReleased=true;const record={action:'safe_ground_arrived',result:'correct',stage:7,timestamp:this.now(),detail:{position:{x:position.x,y:position.y,z:position.z},protection:f.arrivalProtection}};this.state.correct.push(record);this.state.lastAction=record.action;this.state.lastActionAt=record.timestamp;this.emit('finale_action',record);this.emit('safe_ground_arrived');return true;},
+ finishFinaleSpeech(reason){const f=this.state.finale;if(f.phase!=='celebrating'||!['completed','no-tts','error','timeout'].includes(reason))return false;f.speechResult=reason;f.evaluation=evaluateEarthquake(this.state);f.phase='complete';this.state.completed=true;this.emit('finale_evaluated',{evaluation:f.evaluation});this.emit('session_completed');return true;},
+ updateFinale(dt,position){const f=this.state.finale;if(!f.enabled||f.phase==='inactive')return false;if(f.phase==='walking'){f.elapsed+=dt;this.arriveSafeGround(position);}else if(f.phase==='celebrating'){f.celebrationElapsed+=dt;if(f.celebrationElapsed>=FINALE_SPEECH_TIMEOUT)this.finishFinaleSpeech('timeout');}return true;}
+};

@@ -1,0 +1,11 @@
+{
+  "primitives": 3216,
+  "attributes": 9648,
+  "nodesUnchanged": true,
+  "materialsUnchanged": true,
+  "imageCount": 82,
+  "imageBytesIdentical": true,
+  "geometryBytesIdentical": true,
+  "triangleOrderIdentical": true,
+  "transportRoundTrip": true
+}

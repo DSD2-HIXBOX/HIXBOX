@@ -11,6 +11,7 @@ export function createEvacuationBags({schoolBag,scene,camera,collision,world}){
  let equipped=null,progress=0;
  function reset(){equipped=null;progress=0;held.visible=false;for(const item of items){item.root.visible=true;item.root.position.copy(item.base.position);item.root.quaternion.copy(item.base.quaternion);item.root.scale.copy(item.base.scale);if(!world.targets.includes(item.root))world.targets.push(item.root);for(const mesh of item.meshes)if(!world.occluders.includes(mesh))world.occluders.push(mesh);}}
  return {items,held,get equipped(){return equipped;},equip(id){if(equipped)return false;const item=items.find(v=>v.id===id);if(!item)return false;equipped=id;item.root.visible=false;world.targets.splice(world.targets.indexOf(item.root),1);world.occluders=world.occluders.filter(o=>!item.meshes.includes(o));return true;},
+  release(){equipped=null;progress=0;held.visible=false;},
   update(dt){progress=T.MathUtils.damp(progress,equipped?1:0,8,dt);held.visible=progress>.001;held.position.y=.34+(1-progress)*.25;},reset,
   destroy(){held.removeFromParent();for(const item of items.slice(1))item.root.removeFromParent();}
  };

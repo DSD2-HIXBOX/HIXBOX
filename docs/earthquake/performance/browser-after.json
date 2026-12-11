@@ -1,0 +1,40 @@
+{
+  "menu": {
+    "samples": 180,
+    "fps": 58.1,
+    "frameP95Ms": 17.7,
+    "cpuMs": 10.89,
+    "calls": 496,
+    "geometryMiB": 259.1,
+    "textureMiBEstimate": 179.6,
+    "jsHeapMiB": 807,
+    "loadMs": 6528,
+    "viewport": [
+      820,
+      896
+    ],
+    "pixelRatio": 1.5
+  },
+  "door": {
+    "samples": 180,
+    "fps": 41.9,
+    "frameP95Ms": 49.9,
+    "cpuMs": 19.25,
+    "physicsMs": 1.26,
+    "agentMs": 0.07,
+    "outlineMs": 7.57,
+    "calls": 294,
+    "triangles": 302510,
+    "geometries": 1224,
+    "textures": 57,
+    "geometryMiB": 259.1,
+    "textureMiBEstimate": 179.6,
+    "jsHeapMiB": 602.4,
+    "loadMs": 6528,
+    "viewport": [
+      820,
+      896
+    ],
+    "pixelRatio": 1.5
+  }
+}

@@ -27,3 +27,6 @@ docs/explore/v1.6/source-package.json
 
 # Local absolute-path shortcut; not a project asset
 /public/public
+
+# Local recovery snapshots; never publish or bundle
+/_backups/

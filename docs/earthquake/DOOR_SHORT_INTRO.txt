@@ -1,0 +1,12 @@
+앞문 및 INTRO 수정 검증 (2026-12-11)
+작업 브랜치: earthquake. 커밋/푸시/브랜치 변경 없음.
+
+원인: 미닫이문의 안전 검사가 움직이지 않는 고정 문짝까지 검사해 NPC 접촉을 문 이동 방해로 판단할 수 있었음. 앞문 앞에서의 대기/통과 동선도 분리할 필요가 있었음.
+수정: 움직이는 문짝만 이동 안전 검사. 고정 문짝/벽 충돌 유지. 흔들림 종료 후 삐오 접근 시 자동 개방하고, 개방 완료 후 문 가운데를 통과해 복도에서 대기. 통과 중 자동 닫힘/상호작용 방지, 플레이어 복도 진입 후 해제. 지진 중 잠금 유지.
+INTRO: 중앙 상태 시계 기준 10–14초. 기존 접근/인사 후 지진 질문, 질문 중 지진 전환 및 음성 즉시 중단. 지정 반응 “어? 잠깐! 지진이야!” 후 필수 안전 안내. 사용자 답변/API 응답 대기 및 자동 사전 AI 호출 제거. API/마이크 모듈은 유지.
+주요 수정: src/explore/HingedDoors.js, src/story/FrontDoorGuide.js, EarthquakePreparation.js, IntroConversation.js, EarthquakeIntro.js, EarthquakeSession.js, EarthquakeQuake.js, PioBridge.js. 관련 테스트 수정.
+검증: 자동 테스트 190개 모두 통과. 실제 학교 collision.bin과 원래 문 치수를 이용한 자동 개방/삐오 통과/고정 패널 충돌/재닫기 검사 통과.
+브라우저: INTRO 10.3165초에 질문 중단/지진 전환, 자동 AI 대화 0회. STEP04에서 E 없이 앞문 progress=1 및 삐오 복도 joined 확인. 실제 W 이동으로 플레이어 x=37.534→40.264, corridor-1 감지 및 STEP05/미션3 전환 확인. 문 통과는 개발자 위치 이동으로 접근 후 정상 W 이동으로 검증.
+이번 브라우저 검증은 INTRO와 앞문/복도 전환에 집중했으며 STEP01–07 전체를 수동 재플레이하거나 실제 마이크 발화를 입력한 검증은 하지 않음.
+원본 코드 백업: /Users/jinseulgi/Desktop/HIXBOX_앞문INTRO_수정전_20261211/code.tar.gz
+학교 모델/텍스처/삐오 이미지/.env 수정 없음.

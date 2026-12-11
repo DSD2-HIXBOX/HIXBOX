@@ -1,0 +1,38 @@
+{
+  "branch": "earthquake",
+  "upload": false,
+  "tests": {
+    "command": "npm test",
+    "pass": 169,
+    "fail": 0
+  },
+  "build": "passed",
+  "productionDevExcluded": true,
+  "integration": [
+    "STEP01–07 authoritative progression",
+    "correct and incorrect evaluation",
+    "arms equivalent to bag",
+    "time lower priority than safety",
+    "pause and wrong floor/circle edge rejection",
+    "duplicate arrival/completion rejection",
+    "full state restart",
+    "original player/Pio exit-to-playground collision route"
+  ],
+  "manual": [
+    "MISSION05 rendered",
+    "Pio walked across original outdoor steps into assembly area and waited",
+    "walked into circle; bag disappeared",
+    "original bounce and exact final subtitle rendered",
+    "automatic common result dialog with action feedback",
+    "replay confirmed state and marker reset",
+    "normal INTRO completed, actual E desk shelter, rise, bag and classroom door, corridor and central stairs progression",
+    "continuous story state progressed from normal INTRO through actual desk E, bag E, classroom door, stairs, both actual exit-door E actions, STEP07 arrival",
+    "developer position previews used for desk, bag, stairs, exit and safe-area approaches; not an uninterrupted no-shortcut human playthrough",
+    "result home button and confirmation returned to start menu",
+    "browser error log empty during final-stage test"
+  ],
+  "limitations": [
+    "AI API remains intentionally disconnected",
+    "Browser speech was verified through existing completion/caption events; audible device output is environment dependent."
+  ]
+}

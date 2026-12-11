@@ -1,0 +1,34 @@
+{
+  "branch": "earthquake",
+  "envUnchanged": true,
+  "keyFoundInBrowserBundle": false,
+  "targetedTests": {
+    "passed": 13,
+    "failed": 0
+  },
+  "build": "passed",
+  "live": {
+    "keyConfigured": true,
+    "provider": "gemini",
+    "model": "gemini-3.1-flash-lite",
+    "healthConnection": "unverified",
+    "accountTier": "unverified",
+    "actualResponseVerified": true,
+    "turns": [
+      {
+        "status": 200,
+        "code": null,
+        "upstreamStatus": null,
+        "validReply": true,
+        "reply": "처음이라 무서운 건 당연해. 내가 옆에서 같이 도와줄 테니 걱정 마. 혹시 지진이 뭔지 학교에서 배워 본 적 있어?"
+      },
+      {
+        "status": 200,
+        "code": null,
+        "upstreamStatus": null,
+        "validReply": true,
+        "reply": "맞아, 가족이랑 같이 있으면 정말 든든하지. 우리 학교에서는 선생님이랑 친구들이 서로 도와줄 거야."
+      }
+    ]
+  }
+}

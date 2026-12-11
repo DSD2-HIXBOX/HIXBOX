@@ -1,0 +1,15 @@
+상황별 BGM 추가 (earthquake / 2026-12-11)
+음원: 직접 절차적으로 작곡/렌더링한 오리지널 음악3개. 제3자 녹음/멜로디/샘플 미사용. public/audio/earthquake/LICENSE.txt에 CC0 헌정 고지. 사용료/별도출처표기 불필요. 원본생성기 scripts/create-earthquake-bgm.py.
+AAC 모노48kbps, intro77358B / evacuation91648B / success81019B, 합250025B(약244.2KiB).
+INTRO 밝은 장조 게임풍, 대피는 과하지 않은 단조 패턴, 안전구역/결과는 장조 성취감 패턴. MP3/WAV 원본을 실행시 처리하지 않고 압축 파일만 브라우저에서 비동기 로딩/재생.
+연결: EarthquakeBGM 공통 단일 매니저, 곡별 플레이어1개 재사용, 단계 변경 때만 play 호출. 평소한곡, 전환0.7초만 두곡 교차페이드. 지진/여진 이벤트는 즉시 pause+rewind로 기존 진동/경고/효과음 강조.
+BGM 기본35%, 별도 설정창 BGM 음량0~100%. 기존 안내/효과음 볼륨 독립 유지.
+삐오 실제 음성 또는 대사 표시 상태에서 BGM25%로 duck(0.16초), 종료 후0.65초 복구. 기존 음성/자막/AI 로직 수정 없음.
+일시정지/설정/비활성 체험 시 pause, 재개 시 위치 유지. 재시작은 이전곡 정지/되감기 후 INTRO. 결과 화면은 게임조작이 잠겨도 성공곡 유지. 메인 이동 시 기존 destroy에서 이벤트 구독해제/모든음원정지/src제거/load로해제.
+기존 공통UI에 optional audioSettings만 확장하여 earthquake에서 BGM 음량슬라이더 제공. 다른시나리오는 전달안하면변화없음.
+실제 브라우저: intro playing/error=null, 지진 track=null/playing=[], 대피 playing=['evacuation']/duck=.25, 대사종료duck≈1 확인. 설정창에 안내음량+BGM음량 표시. 안전구역진입후기존결과 UI까지 자동진행 및 playing=['success']/paused=false 확인.
+자동테스트12개: 단계매핑, 즉시정지, duck/복구, 교차페이드, 일시정지/재개, 중복재생방지, 볼륨0, 재시작, 리소스해제, 기존음성/메인전환 회귀 통과. 빌드와 diff --check 통과.
+미실시: 실제 스피커 녹음에 의한 믹스 청취 비교, 장시간 FPS 비교. 런타임 음성합성/프레임별 음악생성/추가 API 없음.
+수정/추가: src/story/EarthquakeBGM.js, EarthquakeCommonUI.js, src/common-ui/index.js, public/audio/earthquake/*, scripts/create-earthquake-bgm.py, tests/earthquake-bgm.test.js.
+백업 /Users/jinseulgi/Desktop/HIXBOX_BGM_추가전_20261211/
+earthquake에서만작업, Git 커밋/푸시 없음.

@@ -5,5 +5,5 @@ export class StoryAudio {
  warning(){const c=this.context;if(!c||c.state!=='running')return;const o=c.createOscillator(),g=c.createGain(),t=c.currentTime;o.type='triangle';o.frequency.setValueAtTime(180,t);o.frequency.exponentialRampToValueAtTime(75,t+.25);g.gain.setValueAtTime(.09,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(g).connect(this.master);o.start();o.stop(t+.31);}
  update(active,quake,time,intensity=1){const c=this.context;if(!c)return;this.master.gain.setTargetAtTime(active?.65*(this.volume??1):0,c.currentTime,.08);this.rumble.gain.setTargetAtTime(active&&quake?intensity*Math.min(1,time/2)*(.65+.13*Math.sin(time*6)):0,c.currentTime,.15);this.rattle.gain.setTargetAtTime(active&&quake?intensity*.16*Math.pow(Math.max(0,Math.sin(time*19)),6):0,c.currentTime,.025);}
  reset(){for(const o of this.oneshots??[]){try{o.stop();}catch{}}this.oneshots?.clear();if(this.context){this.rumble.gain.setValueAtTime(0,this.context.currentTime);this.rattle.gain.setValueAtTime(0,this.context.currentTime);}}
- dispose(){this.noise?.stop();this.context?.close();}
+ async dispose(){this.reset();try{this.noise?.stop();}catch{}this.noise?.disconnect();if(this.context&&this.context.state!=='closed')await this.context.close();this.context=null;}
 }

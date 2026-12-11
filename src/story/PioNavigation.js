@@ -1,9 +1,10 @@
+import {onAssemblySteps} from './SafeGround.js';
 import {Vector3} from 'three';
 import {ExploreCollision} from '../explore/ExploreCollision.js';
 
 // Shares authored colliders and animated door slabs, never player body dimensions.
 export class PioCollision {
- constructor(source,{radius=.24,height=1.05}={}){this.source=source;this.body=new ExploreCollision(source.navigation);this.body.radius=radius;this.body.height=height;this.player=null;this.escapeDistance=null;this.playerObstacle={intersects:(x,y,z,h,r)=>{
+ constructor(source,{radius=.24,height=1.05}={}){this.source=source;this.body=new ExploreCollision(source.navigation);this.body.radius=radius;this.body.height=height;this.assemblySteps=false;this.body.nearExit=(x,z,y)=>source.nearExit(x,z,y)||this.assemblySteps&&onAssemblySteps(x,z,y);this.player=null;this.escapeDistance=null;this.playerObstacle={intersects:(x,y,z,h,r)=>{
   const p=this.player;if(!p||y+h<=p.y+.08||y+.08>=p.y+this.source.height)return false;
   const d=(x-p.x)**2+(z-p.z)**2;if(this.escapeDistance!==null&&d>this.escapeDistance+1e-7)return false;
   return d<(r+this.source.radius+.06)**2;
@@ -13,6 +14,7 @@ export class PioCollision {
  return !inside.some(a=>{const axis=a.axis==='x'?0:2,cross=axis===0?2:0,v=axis===0?x:z,side=cross===0?x:z,t=Math.max(0,Math.min(1,(v-a.min[axis])/(a.max[axis]-a.min[axis]))),height=a.intercept!==undefined?Math.max(a.low,Math.min(a.high,a.measuredSlope*v+a.intercept)):a.low+(a.high-a.low)*(a.risingPositive?t:1-t);return side>=a.min[cross]+r+.01&&side<=a.max[cross]-r-.01&&Math.abs(height-y)<.42;});
  }};}
  run(fn){const s=this.source,b=this.body;b.navigation=s.navigation;b.staticCollider=s.staticCollider;b.outdoorSupport=s.outdoorSupport;b.meshes=[...s.meshes,this.stairObstacle,...(this.player&&!this.ignorePlayer?[this.playerObstacle]:[])];b.boxes=s.boxes;b.surfaces=s.surfaces;b.exits=s.exits;const clearance=s.staticCollider?.stepClearance;try{return fn(b);}finally{if(s.staticCollider)s.staticCollider.stepClearance=clearance;}}
+ setAssemblySteps(value){this.assemblySteps=!!value;}
  geometryOnly(fn){const old=this.ignorePlayer;this.ignorePlayer=true;try{return fn();}finally{this.ignorePlayer=old;}}
  setPlayer(p){this.player=p?.clone()??null;}
  get radius(){return this.body.radius;}get height(){return this.body.height;}
@@ -58,8 +60,8 @@ export class PioPathfinder{
 export const PIO_MODES=Object.freeze(['idle','lead','guide','talk','stop']);
 const turn=(a,b,limit)=>a+Math.max(-limit,Math.min(limit,Math.atan2(Math.sin(b-a),Math.cos(b-a))));
 export class PioLocomotion{
- constructor(collision){this.collision=collision;this.planner=new PioPathfinder(collision);this.position=new Vector3();this.direction=new Vector3(0,0,-1);this.mode='lead';this.heading=0;this.visible=false;this.placed=false;this.speed=0;this.moving=false;this.distanceMoved=0;this.waitingReason=null;this.lastPlayer=null;this.goal=null;this.path=[];this.planAge=0;this.destination=null;this.waypoints=[];this.conversing=false;this.paused=false;this.doorStamp='';this.failedAt=null;this.lookGoal=null;this.lookPlayer=null;this.lookDirection=null;}
- setMode(mode){if(!PIO_MODES.includes(mode))throw Error('Unknown Pio movement mode');this.mode=mode;this.passingSide=null;this.waitingReason=null;this.path=[];this.planner.reset();this.goal=null;this.failedAt=null;this.lookGoal=null;this.lookPlayer=null;this.resolvedFor=null;this.resolvedGoal=null;this.resolvedPlayer=null;this.speed=0;}
+ constructor(collision){this.collision=collision;this.planner=new PioPathfinder(collision);this.position=new Vector3();this.direction=new Vector3(0,0,-1);this.mode='lead';this.heading=0;this.visible=false;this.placed=false;this.speed=0;this.moving=false;this.distanceMoved=0;this.waitingReason=null;this.lastPlayer=null;this.goal=null;this.path=[];this.planAge=0;this.destination=null;this.waypoints=[];this.conversing=false;this.paused=false;this.doorStamp='';this.failedAt=null;this.blockedPlayer=null;this.lookGoal=null;this.lookPlayer=null;this.lookDirection=null;}
+ setMode(mode){if(!PIO_MODES.includes(mode))throw Error('Unknown Pio movement mode');this.mode=mode;this.blockedPlayer=null;this.passingSide=null;this.waitingReason=null;this.path=[];this.planner.reset();this.goal=null;this.failedAt=null;this.lookGoal=null;this.lookPlayer=null;this.resolvedFor=null;this.resolvedGoal=null;this.resolvedPlayer=null;this.speed=0;}
  guideTo(point,{waypoints=[]}={}){this.setMode('guide');this.waypoints=[...waypoints.map(p=>new Vector3(...(Array.isArray(p)?p:[p.x,p.y,p.z]))),new Vector3(point.x??point[0],point.y??point[1],point.z??point[2])];this.destination=this.waypoints.shift();}
  spawn(player,forward=new Vector3(0,0,-1),{distance:preferredDistance=2}={}){
   this.collision.setPlayer(null);
@@ -92,6 +94,7 @@ export class PioLocomotion{
   const face=()=>{this.heading=turn(this.heading,Math.atan2(player.x-this.position.x,player.z-this.position.z),dt*5);};
   if(conversing||this.mode==='talk'||this.mode==='idle'){this.speed=0;face();return;}
   if(this.mode==='lead'&&travel<.00015){this.speed=0;face();return;}
+  if(this.blockedPlayer&&player.distanceTo(this.blockedPlayer)<.12&&doorStamp===this.doorStamp&&this.waitingReason==='player-clearance'){this.speed=0;face();return;}this.blockedPlayer=null;
   const playerSpeed=Math.min(travel/dt,4.2);if(this.mode==='lead'&&travel>.00015)this.direction.set(dx,0,dz).normalize();
   const inWell=p=>(this.collision.source.navigation.wells??[]).some(w=>p.x>=w.min[0]&&p.x<=w.max[0]&&p.z>=w.min[2]&&p.z<=w.max[2]&&p.y>=w.min[1]-.1&&p.y<=w.max[1]);
   const narrowStair=inWell(player)||inWell(this.position);if(narrowStair)this.passingSide=null;
@@ -129,13 +132,13 @@ export class PioLocomotion{
   while(this.path.length&&Math.hypot(this.path[0].x-this.position.x,this.path[0].z-this.position.z)<.05)this.path.shift();if(!this.path.length)return;
   const next=this.path[0],to=next.clone().sub(this.position);to.y=0;const distance=to.length();
   // Never squeeze through the player's body while routing around a narrow desk/door.
-  if(next.y+this.collision.height>player.y+.08&&next.y+.08<player.y+this.collision.source.height&&Math.hypot(next.x-player.x,next.z-player.z)<this.collision.radius+.23){this.path=[];this.waitingReason='player-clearance';this.speed=0;return;}
+  if(next.y+this.collision.height>player.y+.08&&next.y+.08<player.y+this.collision.source.height&&Math.hypot(next.x-player.x,next.z-player.z)<this.collision.radius+.23){this.path=[];this.waitingReason='player-clearance';this.blockedPlayer=player.clone();this.speed=0;return;}
   const wantedHeading=Math.atan2(to.x,to.z),diff=Math.atan2(Math.sin(wantedHeading-this.heading),Math.cos(wantedHeading-this.heading));
   this.heading=turn(this.heading,wantedHeading,dt*6);const turnPower=Math.max(0,Math.cos(diff));
-  const targetSpeed=(this.mode==='lead'?Math.min(4.2,Math.max(.6,playerSpeed)+Math.min(1.2,this.position.distanceTo(desired)*.9)):1.8)*turnPower;
+  const targetSpeed=(this.mode==='lead'?Math.min(4.2,Math.max(1.8,playerSpeed+.4)+Math.min(1.2,this.position.distanceTo(desired)*.9)):Math.min(4.2,Math.max(1.8,playerSpeed+.35)))*turnPower;
   this.speed+=Math.max(-dt*6,Math.min(dt*4,targetSpeed-this.speed));const step=Math.min(distance,this.speed*dt),before=this.position.clone();
   this.collision.move(this.position,to.x/distance*step,to.z/distance*step);this.distanceMoved=Math.hypot(this.position.x-before.x,this.position.z-before.z);this.moving=this.distanceMoved>.0001;
-  if(!this.moving&&step>.002){this.path=[];this.goal=null;this.waitingReason='blocked-by-geometry';this.speed=0;}else this.waitingReason=null;
+  if(!this.moving&&step>.002){this.path=[];this.goal=null;this.waitingReason=this.position.distanceTo(player)<.85?'player-clearance':'blocked-by-geometry';if(this.waitingReason==='player-clearance')this.blockedPlayer=player.clone();this.speed=0;}else this.waitingReason=null;
  }
  getState(){return {mode:this.mode,visible:this.visible,position:this.position.toArray(),heading:this.heading,moving:this.moving,speed:this.speed,waitingReason:this.waitingReason,planning:this.planner.state,nodes:this.planner.expanded};}
 }

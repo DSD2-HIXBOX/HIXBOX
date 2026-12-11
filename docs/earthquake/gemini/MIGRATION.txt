@@ -1,0 +1,41 @@
+삐오 Gemini 전환 — earthquake 로컬 변경 (커밋/푸시/브랜치 변경 없음)
+
+모델 및 공식 근거
+- 고정 모델: gemini-3.1-flash-lite, Standard generateContent.
+- 공식 무료 등급 입력/출력 지원: https://aistudio.google.com/docs/pricing#gemini-3.1-flash-lite
+- 저지연 모델 설명: https://aistudio.google.com/docs/models/gemini-3.1-flash-lite
+- REST 규격: https://aistudio.google.com/api-reference/generate-content
+- 프로젝트 등급/결제: https://aistudio.google.com/docs/billing
+- 점검한 3.8 Flash는 Google 측 503/시간 초과가 발생했고, 최종 모델은 실제 응답을 확인한 무료 지원 Flash-Lite로 명시적으로 고정했습니다. 런타임에서 자동 failover하지 않습니다.
+
+변경 파일
+- server/pio/pio-api.mjs: Gemini REST 호출, 역할/대화 기록 매핑, 동일 서버 시스템 프롬프트, JSON 응답, 오류 및 한도 처리.
+- server/pio-server.mjs: GEMINI_API_KEY 설정 여부만 표시하는 시작 로그.
+- src/agents/pio/providers/ai-proxy.js: 기존 /api/pio/chat 프록시 유지, 제공자 이름 Gemini로 변경.
+- src/story/PioBridge.js: Gemini 설정 안내, 한도 초과 상태 구분 및 자동 무응답 재질문 중지.
+- .env.example: GEMINI_API_KEY, PIO_GEMINI_MODEL 예시.
+- tests/pio-integration.test.js: Gemini 계약으로 기존 연동 검증 갱신.
+- tests/gemini-api.test.js: 문맥/성격 보존, 비밀값 비노출, 무료 한도, 오류/잘린 응답, 음성 분리 검증.
+
+유지 및 비밀값
+- 실제 .env는 읽기만 했고 SHA-256 비교로 변경하지 않았음을 확인했습니다. 기존 키와 다른 설정도 보존됩니다.
+- GEMINI_API_KEY는 Node 서버의 x-goog-api-key 헤더로만 전송됩니다. URL/프런트엔드/로그/health 응답에 넣지 않습니다.
+- .env는 계속 Git ignore 대상입니다.
+- /api/pio/health와 /api/pio/chat, npm run dev:pio 유지.
+- 기존 삐오 시스템 규칙, 대화 기록, INTRO/재난 판정, 원본 캐릭터/UI, 브라우저 STT/TTS 파일은 이번 전환으로 변경하지 않았습니다.
+- 대화 생성(chat)과 음성 합성(synthesizeSpeech)은 분리되어 있습니다. 현재 /tts는 미연결 501이며 기존 브라우저 한국어 음성이 계속 재생됩니다.
+
+무료 사용 처리
+- Google 429를 quota-exceeded로 반환하고 그 요청을 재시도하거나 다른 모델/다른 공급자/유료 API로 자동 전환하지 않습니다.
+- 검색/지도/캐시 생성/우선순위·Batch·Flex 호출이나 결제 설정 변경은 없습니다.
+- 허용된 고정 모델 외의 PIO_GEMINI_MODEL 값은 외부 요청 전에 거부합니다.
+- 과거 PIO_MODEL/ANTHROPIC 설정은 .env에 남아 있어도 이 서버에서 사용하지 않습니다.
+- 모델이 무료 등급을 지원한다는 사실과 이 키의 프로젝트가 Free Tier라는 사실은 다릅니다. API 키만으로 계정 결제 등급을 확인할 수 없어 health.accountTier는 unverified입니다.
+- 무료 사용 보장은 Google AI Studio에서 해당 키의 프로젝트가 Free Tier인지 확인해야 합니다. 이미 유료 등급인 프로젝트의 과금을 코드가 무료로 바꾸지는 않습니다.
+
+검증 결과
+- health: provider=gemini, keyConfigured=true, model=gemini-3.1-flash-lite, connection=unverified.
+- 실제 Gemini 대화 요청: 2회 모두 HTTP200, 유효 JSON 및 한국어 삐오 대사 확인.
+- 두 번째 요청은 첫 응답과 사용자 후속 발화를 포함해 가족 이야기 맥락을 이어갔습니다.
+- 모의 테스트와 실제 생성 응답은 별도로 검증했습니다.
+- 관련 테스트 13개 통과, npm run build 통과, git diff --check 통과.

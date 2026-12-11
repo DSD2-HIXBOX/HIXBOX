@@ -1,0 +1,6 @@
+Original procedural compositions created for HIXBOX. No third-party melodies, recordings or samples used.
+To the extent permitted by law, all copyright and related rights in these three recordings and compositions are waived under CC0 1.0 Universal.
+https://creativecommons.org/publicdomain/zero/1.0/
+intro.m4a / evacuation.m4a / success.m4a
+Source: scripts/create-earthquake-bgm.py (Python standard library); mono AAC 48kbps.
+No attribution or payment required.

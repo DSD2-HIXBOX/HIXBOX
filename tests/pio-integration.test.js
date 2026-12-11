@@ -17,7 +17,7 @@ test('old speech completion cannot erase a newer common UI caption or restart TT
  const ui={speak(line,identity){lines.push(line);shown=line.text;const handle=identity.play();media.push(handle);handle.finished.then(()=>{if(shown===line.text)shown=null;});},dismissSpeech(){shown=null;}};
  let sayCount=0;const pio={on:(...args)=>emitter.on(...args),say(){sayCount++;}};
  const bridge=connectPioCaptions({pio,ui,tts:{},setSpeaking:value=>playing.push(value)});
- emitter.emit('subtitle',{id:1,text:'첫 안내'});emitter.emit('speechstart',{id:1});
+ emitter.emit('subtitle',{id:1,text:'첫 안내'});emitter.emit('subtitle',{id:1,text:'첫 안내'});assert.equal(lines.length,1);emitter.emit('speechstart',{id:1});
  emitter.emit('subtitle',{id:2,text:'새 안내'});emitter.emit('subtitleend',{id:1});await Promise.resolve();
  assert.equal(shown,'새 안내');assert.equal(sayCount,0);assert.equal(playing.at(-1),false);
  emitter.emit('speechstart',{id:2});assert.equal(playing.at(-1),true);
@@ -35,13 +35,13 @@ test('the agent receives actual HIXBOX stages/outcomes and cannot execute return
 });
 test('server keeps missing keys unconfigured and actual upstream calls use the configured model',async()=>{
  const messages=[{role:'user',content:'안녕'}];assert.equal((await chat(messages,{})).status,503);
- assert.equal(health({}).ai,false);assert.equal(health({}).model,'claude-haiku-5-5');
+ assert.equal(health({}).ai,false);assert.equal(health({}).model,'gemini-3.1-flash-lite');
  const original=global.fetch;let request;
- try{global.fetch=async(url,options)=>{request={url,options};return {ok:true,json:async()=>({content:[{type:'text',text:'{"say":"안녕","motion":"greet","nudges":[]}' }]})};};
-  assert.equal((await chat(messages,{ANTHROPIC_API_KEY:'test-only-secret',PIO_MODEL:'claude-haiku-5-5'})).status,200);
-  assert.equal(JSON.parse(request.options.body).model,'claude-haiku-5-5');assert.equal(request.options.headers['x-api-key'],'test-only-secret');
-  assert.ok(JSON.parse(request.options.body).system.includes('게임 연결 규칙'));
-  assert.ok(!JSON.stringify(health({ANTHROPIC_API_KEY:'test-only-secret'})).includes('test-only-secret'));
+ try{global.fetch=async(url,options)=>{request={url,options};return {ok:true,json:async()=>({candidates:[{finishReason:'STOP',content:{parts:[{text:'{"say":"안녕","motion":"greet","nudges":[]}' }]}}]})};};
+  assert.equal((await chat(messages,{GEMINI_API_KEY:'test-only-secret',PIO_GEMINI_MODEL:'gemini-3.1-flash-lite'})).status,200);
+  assert.equal(request.url,'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent');assert.equal(request.options.headers['x-goog-api-key'],'test-only-secret');
+  assert.ok(JSON.parse(request.options.body).systemInstruction.parts[0].text.includes('게임 연결 규칙'));
+  assert.ok(!JSON.stringify(health({GEMINI_API_KEY:'test-only-secret'})).includes('test-only-secret'));
  }finally{global.fetch=original;}
 });
 test('HTTP health is not verified AI, no-key chat fails honestly, and foreign origins are refused',async()=>{

@@ -18,7 +18,7 @@ const feedbackIcons = {
 };
 
 export function createCommonUI({
-  scenario, agent = {}, agents = {}, extraControls = [], onPause, onInputLock, onRestart, onHome,
+  scenario, agent = {}, agents = {}, extraControls = [], audioSettings = [], onPause, onInputLock, onRestart, onHome,
   onVolume, onAgentChange, evaluate, playWarning = playWarningTone, mount = document.body,
 } = {}) {
   const root = document.createElement('div');
@@ -120,6 +120,7 @@ export function createCommonUI({
         onVolume?.(volume);
         for (const audio of media) audio.setVolume(volume);
       };
+      for(const setting of audioSettings){const label=document.createElement('label');label.textContent=setting.label+' ';const input=document.createElement('input');input.type='range';input.min='0';input.max='1';input.step='.05';input.value=setting.getValue();input.setAttribute('aria-label',setting.label);input.oninput=()=>setting.onChange(Number(input.value));label.append(input);dialog.insertBefore(label,dialog.querySelector('[data-action=back]'));}
     } else if (next === 'result') {
       const stars = document.createElement('div');
       stars.className = 'hix-stars';
@@ -220,6 +221,7 @@ export function createCommonUI({
 
   return {
     get paused() { return paused; },
+    get page() { return page; },
     get agent() { return identityForScenario(); },
     setScenario(value) {
       if (value === currentScenario) return;
