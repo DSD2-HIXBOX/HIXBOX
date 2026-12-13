@@ -28,7 +28,7 @@ export class PioAgentActions{
  return {actions:results};
  }
  update(dt,active){if(!active||this.ui.paused)return;this.age+=dt;this.cooldown=Math.max(0,this.cooldown-dt);this.sample+=dt;if(this.sample<.5)return;const delta=this.sample;this.sample=0;const p=this.rig.position;this.idle=this.lastPosition&&p.distanceTo(this.lastPosition)<.15?this.idle+delta:0;this.lastPosition=p.clone();
- const state=this.session.state;if(!state.started||state.shaking||state.stage<4||state.completed||state.route.phase==='descending'||this.pending||this.cooldown||this.agent.busy||this.agent.status.phase!=='idle'||!this.agent.status.configured)return;
+ const state=this.session.state;if(!state.started||state.shaking||state.stage<4||state.completed||state.route.phase==='descending'||this.pending||this.cooldown||this.agent.busy||!['idle','listening'].includes(this.agent.status.phase)||!this.agent.status.configured)return;
  const doors=this.eligible(),reason=doors.length?'closed-exit':this.idle>=10?'hesitating':null;if(!reason)return;
  const signature=this.session.state.runId+':'+this.session.state.stage+':'+reason+':'+doors.map(d=>d.id).join(',');if(this.asked.has(signature)||[...this.asked].filter(k=>k.startsWith(state.runId+':'+state.stage+':')).length>=2)return;
  if(reason==='closed-exit'&&this.idle<4)return;this.asked.add(signature);this.cooldown=25;this.pending=true;const generation=this.generation;

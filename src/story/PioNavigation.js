@@ -13,7 +13,7 @@ export class PioCollision {
  const ramps=(nav.ramps??[]).filter(a=>a.well===well.id),inside=ramps.filter(a=>{const axis=a.axis==='x'?0:2,v=axis===0?x:z;return v>a.min[axis]+.02&&v<a.max[axis]-.02;});if(!inside.length)return false;
  return !inside.some(a=>{const axis=a.axis==='x'?0:2,cross=axis===0?2:0,v=axis===0?x:z,side=cross===0?x:z,t=Math.max(0,Math.min(1,(v-a.min[axis])/(a.max[axis]-a.min[axis]))),height=a.intercept!==undefined?Math.max(a.low,Math.min(a.high,a.measuredSlope*v+a.intercept)):a.low+(a.high-a.low)*(a.risingPositive?t:1-t);return side>=a.min[cross]+r+.01&&side<=a.max[cross]-r-.01&&Math.abs(height-y)<.42;});
  }};}
- run(fn){const s=this.source,b=this.body;b.navigation=s.navigation;b.staticCollider=s.staticCollider;b.outdoorSupport=s.outdoorSupport;b.meshes=[...s.meshes,this.stairObstacle,...(this.player&&!this.ignorePlayer?[this.playerObstacle]:[])];b.boxes=s.boxes;b.surfaces=s.surfaces;b.exits=s.exits;const clearance=s.staticCollider?.stepClearance;try{return fn(b);}finally{if(s.staticCollider)s.staticCollider.stepClearance=clearance;}}
+ run(fn){const s=this.source,b=this.body;b.navigation=s.navigation;b.staticCollider=s.staticCollider;b.outdoorSupport=s.outdoorSupport;if(this.meshSource!==s.meshes||this.meshCount!==s.meshes.length){this.meshSource=s.meshes;this.meshCount=s.meshes.length;this.geometryMeshes=[...s.meshes,this.stairObstacle];this.playerMeshes=[...this.geometryMeshes,this.playerObstacle];}b.meshes=this.player&&!this.ignorePlayer?this.playerMeshes:this.geometryMeshes;b.boxes=s.boxes;b.surfaces=s.surfaces;b.exits=s.exits;const clearance=s.staticCollider?.stepClearance;try{return fn(b);}finally{if(s.staticCollider)s.staticCollider.stepClearance=clearance;}}
  setAssemblySteps(value){this.assemblySteps=!!value;}
  geometryOnly(fn){const old=this.ignorePlayer;this.ignorePlayer=true;try{return fn();}finally{this.ignorePlayer=old;}}
  setPlayer(p){this.player=p?.clone()??null;}
@@ -44,7 +44,7 @@ export class PioPathfinder{
  }
  const x=Math.round(start.x/this.cell),z=Math.round(start.z/this.cell),first={x,z,p:start.clone(),g:0,parent:null};first.key=key(x,z,start.y);first.f=start.distanceTo(goal);const heap=new Heap();heap.push(first);this.job={goal:goal.clone(),goals:[goal,...alternatives].map(p=>p.clone()),heap,best:new Map([[first.key,0]]),closed:new Set()};this.state='planning';}
  step(options={}){return this.collision.geometryOnly(()=>this.expand(options));}
- expand({nodes=32,milliseconds=3}={}){if(!this.job)return;const until=performance.now()+milliseconds,j=this.job;
+ expand({nodes=12,milliseconds=1}={}){if(!this.job)return;const until=performance.now()+milliseconds,j=this.job;
  for(let i=0;i<nodes&&performance.now()<until;i++){
   if(!j.heap.length||this.expanded>=this.maxNodes){this.state='unreachable';this.job=null;return;}
   const n=j.heap.pop();if(j.closed.has(n.key))continue;j.closed.add(n.key);this.expanded++;

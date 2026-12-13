@@ -20,7 +20,8 @@ export function sttBrowser({ lang = "ko-KR" } = {}) {
     isAvailable: () => !!Recognition,
 
     start({ onPartial, onFinal, onEnd, onError }) {
-      rec = new Recognition();
+      const current = new Recognition();
+      rec = current;
       rec.lang = lang;
       rec.interimResults = true;
       rec.continuous = false;
@@ -38,7 +39,7 @@ export function sttBrowser({ lang = "ko-KR" } = {}) {
         if (e.error === "no-speech" || e.error === "aborted") return;   // 조용했거나 우리가 멈춘 경우
         if (onError) onError({ code: ERROR_CODE[e.error] || "stt-failed", message: `음성 인식 오류: ${e.error}` });
       };
-      rec.onend = () => { rec = null; if (onEnd) onEnd(); };
+      rec.onend = () => { if(rec===current)rec = null; if (onEnd) onEnd(); };
       rec.start();
     },
     stop() { if (rec) rec.stop(); },      // 지금까지 들은 말을 확정

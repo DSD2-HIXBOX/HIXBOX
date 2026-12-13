@@ -8,7 +8,8 @@ export function aiProxy({ endpoint = "/api/pio/chat", timeoutMs = 20000, headers
     async complete({ messages, signal }) {
       const timer = new AbortController();
       const timeout = setTimeout(() => timer.abort(), timeoutMs);
-      if (signal) signal.addEventListener("abort", () => timer.abort(), { once: true });
+      const abort=()=>timer.abort();
+      if(signal?.aborted)abort();else signal?.addEventListener("abort",abort,{once:true});
       let res;
       try {
         res = await fetch(endpoint, {
@@ -22,6 +23,7 @@ export function aiProxy({ endpoint = "/api/pio/chat", timeoutMs = 20000, headers
         throw { code: "network", message: timer.signal.aborted ? "AI 응답 시간이 초과됨" : "서버에 연결하지 못함", detail: e };
       } finally {
         clearTimeout(timeout);
+        signal?.removeEventListener("abort",abort);
       }
       let data = null;
       try { data = await res.json(); } catch (e) { /* 본문이 JSON이 아님 */ }

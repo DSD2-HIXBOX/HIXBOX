@@ -76,3 +76,10 @@ test('one mask groups both leaves, tracks movement, and leaves the original scen
   assert.equal(proxies.length, 0);
   outlines.dispose();
 });
+
+test('cropped depth viewport preserves full-resolution coordinates and restores renderer state',()=>{
+ const scene=new Scene(),mesh=new Mesh(new PlaneGeometry(),new MeshBasicMaterial());mesh.position.z=-5;scene.add(mesh);scene.updateMatrixWorld(true);
+ const camera=new PerspectiveCamera(70,4/3,.15,160),outlines=createOutlines('#fff'),viewports=[],passes=[],scissors=[];let target=null,clipped=false;
+ const renderer={autoClear:true,getScissor:v=>v.set(0,0,800,600),getScissorTest:()=>clipped,setScissor:(...v)=>scissors.push(v),setScissorTest:v=>{clipped=v;},getPixelRatio:()=>1.5,getViewport:v=>v.set(0,0,800,600),getRenderTarget:()=>target,setRenderTarget:t=>{target=t;},getClearColor:c=>c.set(0),getClearAlpha:()=>1,setClearColor(){},clear(){},setViewport(...v){viewports.push(v);},render(s,c){passes.push({s,c,view:c.view?{...c.view}:null});}};
+ outlines.update([mesh],mesh,200,mesh);outlines.render(renderer,scene,camera);const crop=passes[1].view;assert.ok(crop.enabled);assert.ok(crop.width<800);assert.equal(viewports[0][0]*1.5,crop.offsetX);assert.equal(viewports[0][2]*1.5,crop.width);assert.equal(passes[2].s.children[0].material.uniforms.thickness.value,2.5);assert.equal(camera.view,null);assert.equal(clipped,false);assert.equal(scissors[0][2],crop.width);assert.equal(scissors.length,2);assert.equal(target,null);assert.equal(scene.overrideMaterial,null);outlines.dispose();
+});

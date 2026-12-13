@@ -113,7 +113,7 @@ export function createPio(options = {}) {
   /* ── 생각·목소리·귀 ───────────────────────────────────── */
   const brain = createBrain({ ai: o.ai, systemPrompt: o.systemPrompt, maxNudges: o.idle.maxNudges });
   const speech = createSpeech({ tts: o.tts, emit });
-  const listener = createListener({ stt: o.stt, emit, onUtterance: (text) => { touch(); think("child", { text }); } });
+  const listener = createListener({ stt: o.stt, emit, releaseDelay:650, onUtterance: (text) => { touch(); think("child", { text }); } });
 
   let destroyed = false;
   let isReady = false;

@@ -105,7 +105,8 @@ export function createOutlines(color, resolveMesh = target => target) {
   const depth = makeTarget();
   const depthMaterial = new MeshDepthMaterial({ colorWrite: false, side: DoubleSide, blending: NoBlending });
   const clear = new Color();
-  const viewport = new Vector4();
+  const viewport = new Vector4(),scissor = new Vector4();
+  const cameraPoint=new Vector3(),corner=new Vector3();
   const blend = new ShaderMaterial({
     transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
     uniforms: {
@@ -189,12 +190,19 @@ export function createOutlines(color, resolveMesh = target => target) {
 
   function render(renderer, scene, camera) {
     if (!entries.size || renderer.xr?.isPresenting) return;
-    camera.updateWorldMatrix(true,false);frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));let visibleCount=0,depthLimit=camera.near+1;
+    camera.updateWorldMatrix(true,false);frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));let visibleCount=0,depthLimit=camera.near+1,minX=1,minY=1,maxX=-1,maxY=-1,fullDepth=false;camera.getWorldPosition(cameraPoint);
     for (const { material, proxies, opacity, emphasis } of entries.values()) {
       material.opacity = opacity;
       material.color.setRGB(emphasis, 0, 0);
       for (const { source, proxy } of proxies) {
-        proxy.visible = opacity > 0 && isVisible(source, camera);if(proxy.visible){if(!source.geometry.boundingSphere)source.geometry.computeBoundingSphere();sphere.copy(source.geometry.boundingSphere).applyMatrix4(source.matrixWorld);proxy.visible=frustum.intersectsSphere(sphere);if(proxy.visible){visibleCount++;depthLimit=Math.max(depthLimit,sphere.center.distanceTo(camera.getWorldPosition(new Vector3()))+sphere.radius+.1);}}
+        proxy.visible = opacity > 0 && isVisible(source, camera);if(proxy.visible){if(!source.geometry.boundingSphere)source.geometry.computeBoundingSphere();sphere.copy(source.geometry.boundingSphere).applyMatrix4(source.matrixWorld);proxy.visible=frustum.intersectsSphere(sphere);if(proxy.visible){visibleCount++;depthLimit=Math.max(depthLimit,sphere.center.distanceTo(cameraPoint)+sphere.radius+.1);
+          if(sphere.center.distanceTo(cameraPoint)<=sphere.radius+camera.near)fullDepth=true;
+          else for(let i=0;i<8;i++){
+            corner.set(sphere.center.x+(i&1?1:-1)*sphere.radius,sphere.center.y+(i&2?1:-1)*sphere.radius,sphere.center.z+(i&4?1:-1)*sphere.radius).project(camera);
+            if(corner.z< -1)fullDepth=true;
+            minX=Math.min(minX,corner.x);maxX=Math.max(maxX,corner.x);minY=Math.min(minY,corner.y);maxY=Math.max(maxY,corner.y);
+          }
+}}
         proxy.matrixWorld.copy(source.matrixWorld);
         if (source.isSkinnedMesh) proxy.bindMatrixInverse.copy(source.bindMatrixInverse);
       }
@@ -209,6 +217,14 @@ export function createOutlines(color, resolveMesh = target => target) {
       depth.setSize(width, height);
     }
     blend.uniforms.pixel.value.set(1 / width, 1 / height);
+    // Conservative crop: identical depth UVs, original outline thickness/glow.
+    let crop=null;
+    if(renderer.setViewport&&camera.isPerspectiveCamera&&!camera.view?.enabled&&!fullDepth){
+      const x=Math.max(0,Math.floor((minX+1)*width/2)-14),y=Math.max(0,Math.floor((1-maxY)*height/2)-14);
+      const right=Math.min(width,Math.ceil((maxX+1)*width/2)+14),bottom=Math.min(height,Math.ceil((1-minY)*height/2)+14);
+      if(right>x&&bottom>y){crop={x,y,w:right-x,h:bottom-y};depthCamera.setViewOffset(width,height,x,y,crop.w,crop.h);}
+    }
+
     blend.uniforms.nearPlane.value = camera.near;
     blend.uniforms.farPlane.value = camera.far;
     blend.uniforms.orthographic.value = Number(Boolean(camera.isOrthographicCamera));
@@ -228,18 +244,25 @@ export function createOutlines(color, resolveMesh = target => target) {
       scene.overrideMaterial = depthMaterial;
       renderer.setRenderTarget(depth);
       renderer.clear();
+      if(crop){const ratio=renderer.getPixelRatio?.()??1;renderer.setViewport(crop.x/ratio,(height-crop.y-crop.h)/ratio,crop.w/ratio,crop.h/ratio);}
       renderer.render(scene, camera.isPerspectiveCamera?depthCamera:camera);
     } finally {
       scene.background = background;
       scene.overrideMaterial = overrideMaterial;
       renderer.setRenderTarget(originalTarget);
+      renderer.setViewport?.(viewport);
       renderer.setClearColor(clear, alpha);
       renderer.autoClear = autoClear;
     }
+    const clipped=crop&&originalTarget===null&&renderer.setScissor&&renderer.getScissor&&renderer.getScissorTest&&!renderer.getScissorTest();
+    if(clipped)renderer.getScissor(scissor);
     try {
       renderer.autoClear = false;
+      // Outside this conservative rim the shader is transparent. Skip its 24 taps.
+      if(clipped){renderer.setScissor(crop.x,height-crop.y-crop.h,crop.w,crop.h);renderer.setScissorTest(true);}
       renderer.render(overlay, screen);
     } finally {
+      if(clipped){renderer.setScissor(scissor);renderer.setScissorTest(false);}
       renderer.autoClear = autoClear;
     }
   }

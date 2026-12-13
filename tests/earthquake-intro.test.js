@@ -4,9 +4,9 @@ import {createEarthquakeIntro,INTRO_LINE,INTRO_QUESTION} from '../src/story/Eart
 import {INTRO_TIMING} from '../src/story/IntroConversation.js';
 const pos=new Vector3(36,5.7496,-4.8),flush=()=>new Promise(r=>setImmediate(r));
 const tick=(s,t,active=true)=>{for(let i=0;i<Math.round(t*20);i++)s.update(.05,pos,{active});};
-test('clock advances with missing voice callbacks, no answer and no API; total stays within 10–14 seconds',()=>{
- const s=new EarthquakeSession([],{intro:true,quake:true});s.beginIntro();tick(s,15);
- assert.equal(s.state.quake.phase,'shaking');assert.ok(s.state.intro.elapsed>=10&&s.state.intro.elapsed<=14);
+test('clock advances with missing voice callbacks, no answer and no API; extended introduction has a bounded watchdog',()=>{
+ const s=new EarthquakeSession([],{intro:true,quake:true});s.beginIntro();tick(s,INTRO_TIMING.maximum+1);
+ assert.equal(s.state.quake.phase,'shaking');assert.ok(s.state.intro.elapsed>=10&&s.state.intro.elapsed<=INTRO_TIMING.maximum);
  assert.equal(s.state.intro.freeSeconds,0);assert.equal(s.state.intro.speechResult,'timeout');
  assert.equal(s.state.events.filter(e=>e.type==='step02_ready').length,1);
 });
