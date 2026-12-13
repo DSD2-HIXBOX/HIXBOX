@@ -4,6 +4,7 @@
 // the floating motion. The page's own renderer, scene background, camera, lights,
 // OrbitControls and GLB export are intentionally left out; the host scene supplies those.
 import * as T from 'three';
+import { createBubbleBotNavigation } from './BubbleBotNavigation.js';
 
 // Placement in metres, relative to the viewer when the bot appears.
 export const BUBBLE_BOT = Object.freeze({
@@ -126,12 +127,16 @@ function buildFace(bot) {
   // Talking mouth: the smile's lower edge drops and its upper edge flattens, so the same
   // smile curve opens into a filled mouth. mouth = 0 is exactly the original smile stroke.
   const MOUTH_A0 = Math.PI * 0.22, MOUTH_A1 = Math.PI * 0.78, MOUTH_DROP = 0.085, MOUTH_LIFT = 0.03;
-  function openMouthPath(ctx, mouth) {
+  function mouthPath(ctx, mouth, concern) {
     const steps = 24, edge = Math.sin(MOUTH_A0), cx = tx(0), cy = ty(MOUTH_Y), r = tl(MOUTH_R);
     const point = (i, sign) => {
       const a = MOUTH_A0 + (MOUTH_A1 - MOUTH_A0) * i / steps;
       const depth = (Math.sin(a) - edge) / (1 - edge); // 0 at the corners, 1 in the middle
-      const y = cy + r * Math.sin(a) + (sign > 0 ? tl(MOUTH_DROP) : -tl(MOUTH_LIFT)) * mouth * depth;
+      // Raise the centre relative to both corners. In the worried pose most
+      // speech opening comes from the upper lip so the lower lip stays downturned.
+      const curve = r * Math.sin(a) - tl(0.072) * concern * depth;
+      const lip = sign > 0 ? MOUTH_DROP - 0.068 * concern : -MOUTH_LIFT - 0.04 * concern;
+      const y = cy + curve + tl(lip) * mouth * depth;
       return [cx + r * Math.cos(a), y];
     };
     ctx.beginPath();
@@ -139,7 +144,7 @@ function buildFace(bot) {
     for (let i = steps; i >= 0; i--) ctx.lineTo(...point(i, -1));
     ctx.closePath();
   }
-  function drawFeatures(ctx, blink, glow, mouth = 0) {
+  function drawFeatures(ctx, blink, glow, mouth, concern) {
     ctx.save();
     ctx.shadowColor = '#2fe0ff';
     ctx.shadowBlur = tl(glow ? 0.068 : 0.049);
@@ -152,9 +157,20 @@ function buildFace(bot) {
     ctx.strokeStyle = ctx.fillStyle;
     ctx.lineWidth = tl(MOUTH_LW);
     ctx.lineCap = 'round';
-    if (mouth > 0.01) {
+    if (concern > 0) {
+      ctx.save();
+      ctx.globalAlpha = concern;
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(tx(s * (EYE_X - 0.078)), ty(0.295 + 0.027 * concern));
+        ctx.quadraticCurveTo(tx(s * EYE_X), ty(0.315), tx(s * (EYE_X + 0.074)), ty(0.281));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (mouth > 0.01 || concern > 0) {
       ctx.lineJoin = 'round';
-      openMouthPath(ctx, mouth);
+      mouthPath(ctx, mouth, concern);
       ctx.fill(); ctx.stroke(); ctx.stroke();
     } else {
       ctx.beginPath();
@@ -185,7 +201,7 @@ function buildFace(bot) {
       c.restore();
     }
   }
-  function drawFace(blink = 1, mouth = 0) {
+  function drawFace(blink = 1, mouth = 0, concern = 0) {
     let c = faceCanvas.getContext('2d');
     c.clearRect(0, 0, TEX_W, TEX_H);
     drawRim(c, false);
@@ -198,13 +214,13 @@ function buildFace(bot) {
     sh.addColorStop(0, 'rgba(120,170,230,0.08)'); sh.addColorStop(1, 'rgba(120,170,230,0)');
     c.fillStyle = sh; c.fillRect(0, 0, TEX_W, TEX_H);
     c.restore();
-    drawFeatures(c, blink, false, mouth);
+    drawFeatures(c, blink, false, mouth, concern);
 
     c = glowCanvas.getContext('2d');
     c.fillStyle = '#000'; c.fillRect(0, 0, TEX_W, TEX_H);
     drawRim(c, true);
     screenPath(c); c.fillStyle = '#000'; c.fill();
-    drawFeatures(c, blink, true, mouth);
+    drawFeatures(c, blink, true, mouth, concern);
   }
   drawFace(1);
 
@@ -228,7 +244,7 @@ function buildFace(bot) {
   return {
     face,
     // Redraws the face with the current eye openness and mouth openness.
-    draw(blink, mouth) { drawFace(blink, mouth); faceTex.needsUpdate = true; glowTex.needsUpdate = true; },
+    draw(blink, mouth, concern) { drawFace(blink, mouth, concern); faceTex.needsUpdate = true; glowTex.needsUpdate = true; },
   };
 }
 
@@ -457,7 +473,7 @@ function buildHighlight() {
 /**
  * Builds the BubbleBot and adds it (hidden) to the host scene.
  * The host loop calls update(dt, camera) every frame. appear() places it
- * beside the viewer, always facing them; follow() makes it keep to their right-front.
+ * beside the viewer; follow() switches to movement-aware positioning.
  */
 export function installBubbleBot(scene, options = {}) {
   const cfg = { ...BUBBLE_BOT, ...options };
@@ -490,13 +506,26 @@ export function installBubbleBot(scene, options = {}) {
   let t = 0, entered = 0, nextBlink = 2.5, blinkStart = -1;
   let following = false, blockers = [], spotTimer = 0;
   // Speaking: the mouth follows a syllable rhythm while BubbleBot's own voice is playing.
+  let concern = 0, drawnConcern = 0;
   let speaking = false, mouth = 0, mouthGoal = 0, syllable = 0, drawnBlink = 1, drawnMouth = 0, redrawIn = 0;
   const camPos = new T.Vector3(), botPos = new T.Vector3(), fwd = new T.Vector3();
   const camQ = new T.Quaternion(), rootQ = new T.Quaternion(), botQ = new T.Quaternion();
   const spot = new T.Vector3(), eye = new T.Vector3(), dir = new T.Vector3(), side = new T.Vector3();
   const level = new T.Vector3(), toward = new T.Vector3(), ray = new T.Raycaster();
 
-  // Right-front of the viewer, a little above eye height, pulled in front of any wall in the way.
+  const lastPlayerPosition = new T.Vector3(), travel = new T.Vector3(), offset = new T.Vector3();
+  let tightSpace = false, wallLimit = Infinity, followAngle = 0;
+  const navigation = createBubbleBotNavigation(cfg.isBlocked ?? (() => false));
+  const followDistance = 1.5;
+
+  function clearDistance(direction, distance) {
+    ray.set(level, direction);
+    ray.far = distance + cfg.clearance;
+    const hit = blockers.length ? ray.intersectObjects(blockers, false)[0] : null;
+    return hit ? Math.max(cfg.minDistance, hit.distance - cfg.clearance) : Infinity;
+  }
+
+  // Keep the original right-front placement for the introduction.
   function placeSpot(camera, out) {
     camera.getWorldPosition(eye);
     camera.getWorldDirection(dir).setY(0);
@@ -504,14 +533,10 @@ export function installBubbleBot(scene, options = {}) {
     dir.normalize();
     side.set(-dir.z, 0, dir.x); // viewer's right
     toward.copy(dir).multiplyScalar(cfg.forward).addScaledVector(side, cfg.right);
-    let distance = toward.length();
+    const distance = toward.length();
     toward.normalize();
     level.set(eye.x, eye.y + cfg.aboveEye, eye.z);
-    ray.set(level, toward);
-    ray.far = distance + cfg.clearance;
-    const hit = blockers.length ? ray.intersectObjects(blockers, false)[0] : null;
-    if (hit) distance = Math.max(cfg.minDistance, Math.min(distance, hit.distance - cfg.clearance));
-    return out.copy(level).addScaledVector(toward, distance);
+    return out.copy(level).addScaledVector(toward, Math.min(distance, clearDistance(toward, distance)));
   }
 
   function faceViewer(camera, dt) {
@@ -525,6 +550,12 @@ export function installBubbleBot(scene, options = {}) {
     blockers = list;
     following = false;
     root.position.copy(placeSpot(camera, spot));
+    lastPlayerPosition.copy(eye);
+    travel.copy(dir);
+    offset.subVectors(spot, level);
+    followAngle = Math.atan2(offset.x, offset.z);
+    navigation.reset();
+    wallLimit = Infinity;
     root.rotation.set(0, 0, 0);
     faceViewer(camera);
     t = 0; entered = 0; nextBlink = 2.5; blinkStart = -1;
@@ -532,10 +563,73 @@ export function installBubbleBot(scene, options = {}) {
     root.visible = true;
   }
 
-  // From now on it keeps to the viewer's right-front as they move.
-  function follow() { following = true; spotTimer = 0; }
+  function follow(playerPosition) {
+    if (playerPosition) lastPlayerPosition.copy(playerPosition);
+    following = true;
+    spotTimer = 0;
+  }
 
-  function update(dt, camera) {
+  function updateFollow(dt, camera, playerPosition) {
+    camera.getWorldPosition(eye);
+    level.set(eye.x, eye.y + cfg.aboveEye, eye.z);
+    const body = playerPosition ?? eye;
+    offset.subVectors(body, lastPlayerPosition);
+    lastPlayerPosition.copy(body);
+    if (offset.lengthSq() < 1e-8) {
+      navigation.stop();
+      return;
+    }
+    const verticalStep = offset.y;
+    offset.setY(0);
+    const step = offset.length();
+    const relocated = step > followDistance * 2 || Math.abs(verticalStep) > 2;
+    if (step > 0.0001 && !relocated) {
+      travel.copy(offset).divideScalar(step);
+      camera.getWorldDirection(dir).setY(0);
+      if (dir.lengthSq() < 1e-6) dir.copy(travel);
+      dir.normalize();
+      side.set(-dir.z, 0, dir.x);
+    }
+
+    // A head turn alone never changes the heading used for an idle position.
+    const checkSpace = (spotTimer -= dt) <= 0 || relocated;
+    if (checkSpace) {
+      spotTimer = cfg.spotInterval;
+      tightSpace = cfg.isTightSpace?.(level, side) ?? false;
+    }
+    if (tightSpace) {
+      offset.copy(travel).negate();
+      // Backing down a passage must not put the bot directly in front of the viewer.
+      if (offset.dot(dir) > 0.72) offset.copy(dir).negate().addScaledVector(side, 0.28);
+    } else {
+      offset.copy(side).multiplyScalar(0.8).addScaledVector(dir, -0.6);
+      // A diagonal backward step can run straight into the usual rear-right spot.
+      if (offset.dot(travel) > 0.85) {
+        if (side.dot(travel) < -dir.dot(travel)) offset.copy(side);
+        else offset.copy(dir).negate();
+      }
+    }
+
+    // Glide around the player on an arc, so changing sides never cuts through them.
+    const desired = Math.atan2(offset.x, offset.z);
+    const turn = Math.atan2(Math.sin(desired - followAngle), Math.cos(desired - followAngle));
+    const blend = 1 - Math.exp(-cfg.followRate * dt);
+    followAngle += turn * blend;
+    toward.set(Math.sin(followAngle), 0, Math.cos(followAngle));
+    if (checkSpace) wallLimit = clearDistance(toward, followDistance);
+    spot.copy(level).addScaledVector(toward, Math.max(0.72, Math.min(wallLimit, followDistance)));
+    if (cfg.isBlocked?.(spot)) {
+      // In a corner the rear-right slot itself can be inside a wall. Try the
+      // space behind the player before asking the navigator to plan a detour.
+      for (const back of [1.5, 1.0, 0.72]) {
+        spot.copy(level).addScaledVector(travel, -back);
+        if (!cfg.isBlocked(spot)) break;
+      }
+    }
+    navigation.move(root.position, spot, level, dt);
+  }
+
+  function update(dt, camera, playerPosition, warningVisible = false) {
     if (!root.visible) return;
     t += dt;
     if (entered < 1) {
@@ -544,19 +638,19 @@ export function installBubbleBot(scene, options = {}) {
       root.scale.setScalar(Math.max(e, 1e-3));
     }
 
-    if (following) {
-      // The wall check runs a few times a second; the glide itself is smoothed every frame.
-      if ((spotTimer -= dt) <= 0) { spotTimer = cfg.spotInterval; placeSpot(camera, spot); }
-      root.position.lerp(spot, 1 - Math.exp(-dt * cfg.followRate));
-    }
+    if (following) updateFollow(dt, camera, playerPosition);
     faceViewer(camera, dt);
 
     // Floating motion (model units, same as the source page).
-    const bob = Math.sin(t * 1.3) * 0.14;
+    const target = warningVisible ? 1 : 0;
+    concern = T.MathUtils.damp(concern, target, warningVisible ? 14 : 8, dt);
+    if (Math.abs(target - concern) < 0.005) concern = target;
+    const floatAmplitude = 1 - 0.7 * concern;
+    const bob = Math.sin(t * 1.3) * 0.14 * floatAmplitude;
     bot.position.y = bob;
-    bot.rotation.z = Math.sin(t * 0.9) * 0.05;
-    bot.rotation.x = Math.sin(t * 1.3 + 0.6) * 0.04;
-    bot.rotation.y = Math.sin(t * 0.45) * 0.32;
+    bot.rotation.z = Math.sin(t * 0.9) * 0.05 * floatAmplitude;
+    bot.rotation.x = Math.sin(t * 1.3 + 0.6) * 0.04 * floatAmplitude;
+    bot.rotation.y = Math.sin(t * 0.45) * 0.32 * floatAmplitude;
 
     // From behind, the face doesn't show through the glass.
     root.updateMatrixWorld(true);
@@ -593,8 +687,10 @@ export function installBubbleBot(scene, options = {}) {
     redrawIn -= dt;
     const blinkChanged = blink !== drawnBlink;
     const mouthChanged = Math.abs(mouth - drawnMouth) > 0.03 || (mouth === 0 && drawnMouth !== 0);
-    if (blinkChanged || (mouthChanged && (redrawIn <= 0 || mouth === 0))) {
-      drawFaceState(blink, mouth);
+    const concernChanged = Math.abs(concern - drawnConcern) > 0.02 || (concern === target && concern !== drawnConcern);
+    if (blinkChanged || (mouthChanged && (redrawIn <= 0 || mouth === 0)) || (concernChanged && redrawIn <= 0)) {
+      drawFaceState(blink, mouth, concern);
+      drawnConcern = concern;
       drawnBlink = blink; drawnMouth = mouth; redrawIn = 1 / 30;
     }
 
@@ -621,7 +717,7 @@ export function installBubbleBot(scene, options = {}) {
       word() { if (speaking) { mouthGoal = 1; syllable = 0.12; } },
       stop() { speaking = false; },
       // Paused: the host loop stops updating, so close to the smile right away.
-      pause() { speaking = false; mouth = mouthGoal = 0; drawFaceState(drawnBlink, 0); drawnMouth = 0; },
+      pause() { speaking = false; mouth = mouthGoal = 0; drawFaceState(drawnBlink, 0, concern); drawnMouth = 0; },
       resume() { speaking = true; syllable = 0; },
     }),
   };

@@ -1,35 +1,69 @@
-import { playKoreanSpeech } from './FloodAnnouncement.js';
+// Seconds into each recording at which the next existing subtitle begins.
+const captionCues = {
+  intro: [3.85, 9.9],
+  'all-windows': [3.35, 7.35],
+  'power-strip': [3.05, 7.65],
+  elevator: [3.7],
+  downstairs: [4],
+  'stay-downstairs': [2.7],
+  upstairs: [1.15],
+  roof: [3.75],
+};
 
-// BubbleBot's voice: a brighter, slightly quicker free browser TTS voice than the school broadcast.
-export const bubbleBotVoice = Object.freeze({ rate: 1.02, pitch: 1.3, gain: 1 });
+// One common-ui media handle per recording, even when the caption spans several pages.
+export function playBubbleBotLines(ui, clip, lines, { mouth, onEnd } = {}) {
+  const play = ({ volume, setCaption }) => {
+    const audio = new Audio(new URL(`./bubblebot-audio/${clip}.mp3`, import.meta.url).href);
+    const cues = captionCues[clip] ?? [];
+    let page = 0, started = false, done = false, paused = false;
+    let resolve;
+    const finished = new Promise(r => { resolve = r; });
+    finished.then(interrupted => onEnd?.({ interrupted }));
 
-// Speaks lines in turn as BubbleBot, each shown in the common UI subtitle (which shows two lines).
-// The common UI owns pause, volume and cleanup, and a new ui.speak() stops whatever is playing.
-// mouth ({ start, word, stop, pause, resume }) is driven by this voice only.
-// onEnd({ interrupted }) runs once: after the last line's voice, or when another speech cut it off.
-export function playBubbleBotLines(ui, lines, { mouth, onEnd } = {}) {
-  let done = false;
-  const finish = interrupted => { if (!done) { done = true; onEnd?.({ interrupted }); } };
-  const say = index => {
-    const text = lines[index];
-    const play = ({ volume }) => {
-      let stopped = false;
-      const audio = playKoreanSpeech(text, {
-        volume, ...bubbleBotVoice, onStart: mouth?.start, onWord: mouth?.word, onStop: mouth?.stop,
+    function finish(interrupted) {
+      if (done) return;
+      done = true;
+      audio.pause();
+      mouth?.stop();
+      resolve(interrupted);
+    }
+    function start() {
+      if (done) return;
+      paused = false;
+      audio.play().catch(error => {
+        if (error.name !== 'AbortError' && !done) finish(false);
       });
-      audio.finished.then(() => {
-        if (stopped) finish(true);
-        else if (index + 1 < lines.length) say(index + 1);
-        else finish(false);
-      });
-      return {
-        ...audio,
-        pause() { audio.pause(); mouth?.pause(); },
-        resume() { audio.resume(); mouth?.resume(); },
-        stop() { stopped = true; audio.stop(); },
-      };
+    }
+    audio.volume = volume;
+    audio.onplaying = () => {
+      if (done || paused) return;
+      if (started) mouth?.resume();
+      else mouth?.start();
+      started = true;
     };
-    ui.speak({ text, timeoutMs: 60000 }, { ...ui.agent, play });
+    audio.onwaiting = () => { if (started && !done) mouth?.pause(); };
+    audio.ontimeupdate = () => {
+      if (done) return;
+      while (page < cues.length && audio.currentTime >= cues[page]) {
+        page++;
+        setCaption?.(lines[page]);
+      }
+    };
+    audio.onended = () => finish(false);
+    // Never leave controls locked if a recording cannot be loaded.
+    audio.onerror = () => finish(false);
+    start();
+    return {
+      finished,
+      pause() {
+        paused = true;
+        audio.pause();
+        if (started && !done) mouth?.pause();
+      },
+      resume: start,
+      stop: () => finish(true),
+      setVolume(value) { audio.volume = value; },
+    };
   };
-  say(0);
+  return ui.speak({ text: lines[0], timeoutMs: 60000 }, { ...ui.agent, play });
 }

@@ -2,6 +2,7 @@ import {
   BufferGeometry, CanvasTexture, Float32BufferAttribute, Frustum, Matrix4, Mesh,
   PerspectiveCamera, ShaderMaterial, SRGBColorSpace, Vector3, WebGLRenderTarget,
 } from 'three';
+import { createFloodUnderwater } from './FloodUnderwater.js';
 
 const width = 320;
 const height = 180;
@@ -26,6 +27,7 @@ function liveBadge() {
 }
 
 export function installFloodCctv(scene) {
+  const underwater = createFloodUnderwater({ audio: false });
   const feed = new WebGLRenderTarget(width, height);
   const camera = new PerspectiveCamera(62, width / height, 0.4, 105);
   // Just below the first-floor lobby ceiling, looking toward the glass entrance.
@@ -88,8 +90,9 @@ export function installFloodCctv(scene) {
 
   return {
     start() { active = true; },
-    update(dt, renderer, viewer, schoolBounds) {
+    update(dt, renderer, viewer, schoolBounds, waterHeight) {
       if (!active) return;
+      underwater.update(dt, camera, waterHeight);
       untilFrame -= dt;
       if (untilFrame > 0) return;
 
@@ -114,7 +117,7 @@ export function installFloodCctv(scene) {
       screen.visible = false; // Avoid sampling the feed while rendering into it.
       try {
         renderer.setRenderTarget(feed);
-        renderer.render(scene, camera);
+        underwater.render(renderer, scene, camera);
       } finally {
         renderer.setRenderTarget(previousTarget);
         screen.visible = true;

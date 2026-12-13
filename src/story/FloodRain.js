@@ -1,4 +1,4 @@
-import { classroomWindowOpening } from '../explore/ClassroomWindow.js';
+import { classroomSashes } from '../explore/ClassroomWindow.js';
 import {
   Box3, BufferAttribute, BufferGeometry, Color, LineBasicMaterial, LineSegments, ShaderMaterial,
   Sphere, Vector3,
@@ -98,9 +98,10 @@ export function installFloodRain(scene, sun, ambient) {
   sun.color.set('#c9d7e8');
   sun.intensity *= 0.36;
 
-  const count = exteriorVolumes.reduce((total, volume) => total + volume.count, windowDropCount);
+  const count = exteriorVolumes.reduce((total, volume) => total + volume.count, classroomSashes.length * windowDropCount);
   const positions = new Float32Array(count * 6);
   const drops = new Float32Array(count * 8);
+  const sources = new Uint8Array(count * 2);
   let offset = 0;
 
   for (const volume of exteriorVolumes) {
@@ -119,24 +120,26 @@ export function installFloodRain(scene, sun, ambient) {
 
   // Use the same vertex buffers and draw call for short wind-driven streaks.
   // A negative base encodes the height where each streak crosses the sash.
-  const { min, max } = classroomWindowOpening;
-  const openingX = (min.x + max.x) / 2;
-  for (let i = 0; i < windowDropCount; i++) {
-    const z = min.z + 0.1 + Math.random() * (max.z - min.z - 0.2);
-    const crossingHeight = min.y + 0.24 + Math.random() * (max.y - min.y - 0.39);
-    const phase = Math.random();
-    const speed = 2.4 + Math.random() * 1.6;
-    const fartherDesk = i % 2 === 0;
-    const length = fartherDesk ? 0.26 + Math.random() * 0.17 : 0.14 + Math.random() * 0.10;
-    // Alternate desks and distribute the landing points across each desktop.
-    const landingX = (fartherDesk ? 32.02 : 31.17) + Math.random() * 0.76;
-    positions.set([landingX, phase, z, landingX, phase, z], offset);
-    drops.set([speed, length, 0, -crossingHeight, speed, length, 1, -crossingHeight], offset / 3 * 4);
-    offset += 6;
+  for (const [source, { bounds: { min, max } }] of classroomSashes.entries()) {
+    for (let i = 0; i < windowDropCount; i++) {
+      const z = min.z + 0.1 + Math.random() * (max.z - min.z - 0.2);
+      const crossingHeight = min.y + 0.24 + Math.random() * (max.y - min.y - 0.39);
+      const phase = Math.random();
+      const speed = 2.4 + Math.random() * 1.6;
+      const fartherDesk = i % 2 === 0;
+      const length = fartherDesk ? 0.26 + Math.random() * 0.17 : 0.14 + Math.random() * 0.10;
+      // Alternate desks and distribute the landing points across each desktop.
+      const landingX = (fartherDesk ? 32.02 : 31.17) + Math.random() * 0.76;
+      positions.set([landingX, phase, z, landingX, phase, z], offset);
+      sources.fill(source, offset / 3, offset / 3 + 2);
+      drops.set([speed, length, 0, -crossingHeight, speed, length, 1, -crossingHeight], offset / 3 * 4);
+      offset += 6;
+    }
   }
 
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(positions, 3));
+  geometry.setAttribute('sourceIndex', new BufferAttribute(sources, 1));
   geometry.setAttribute('drop', new BufferAttribute(drops, 4));
   // Bound the entire shader animation, including both ends of each streak.
   geometry.boundingSphere = new Box3(
@@ -144,34 +147,41 @@ export function installFloodRain(scene, sun, ambient) {
     new Vector3(70 + drift, rooftopHeight + fallHeight + 0.66, 70),
   ).getBoundingSphere(new Sphere());
 
-  // Each drop is a two-vertex streak. The CPU updates only two uniforms.
+  const centers = classroomSashes.map(({ bounds }) => bounds.getCenter(new Vector3()));
   const material = new ShaderMaterial({
     transparent: true,
     depthWrite: false,
     uniforms: {
       elapsed: { value: 0 },
-      windowOpen: { value: false },
+      centers: { value: centers },
+      windowOpen: { value: new Float32Array(centers.length) },
       tint: { value: new Color('#c0d2e6') },
     },
     vertexShader: `
       attribute vec4 drop;
       uniform float elapsed;
-      uniform bool windowOpen;
+      attribute float sourceIndex;
+      uniform vec3 centers[${centers.length}];
+      uniform float windowOpen[${centers.length}];
       varying float opacity;
       varying float indoor;
+      varying vec3 rainPosition;
       void main() {
+        rainPosition = vec3(0.0);
         indoor = drop.w < 0.0 ? 1.0 : 0.0;
         if (drop.w < 0.0) {
-          if (!windowOpen) {
+          int source = int(sourceIndex);
+          if (windowOpen[source] < 0.5) {
             opacity = 0.0;
             gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
             return;
           }
           float age = fract(position.y + elapsed * drop.x);
-          float entryX = ${openingX.toFixed(4)};
+          float entryX = centers[source].x;
           float reach = position.x - entryX;
           float slope = (-drop.w - 6.638) / reach;
           float landingZ = mix(-8.30, -7.82, fract(position.y * 19.27));
+          landingZ += centers[source].z - centers[0].z;
           float crosswind = (landingZ - position.z) / reach;
           float tail = drop.y * drop.z / sqrt(1.0 + slope * slope + crosswind * crosswind);
           float travel = mix(-0.13, reach, age) - tail;
@@ -188,6 +198,7 @@ export function installFloodRain(scene, sun, ambient) {
         float y = height + drop.y * drop.z;
         vec3 point = vec3(position.x + ${drift.toFixed(1)} * (0.5 - y / ${fallHeight.toFixed(1)}),
                          drop.w + y, position.z);
+        rainPosition = point;
         vec4 view = modelViewMatrix * vec4(point, 1.0);
         float edge = smoothstep(0.0, 0.7, height) *
                      (1.0 - smoothstep(${fallHeight - 1}.0, ${fallHeight}.0, height));
@@ -200,7 +211,12 @@ export function installFloodRain(scene, sun, ambient) {
       uniform vec3 tint;
       varying float opacity;
       varying float indoor;
+      varying vec3 rainPosition;
       void main() {
+        // Clip the streak itself after wind drift, including the roof edge.
+        if (rainPosition.x >= 25.97 && rainPosition.x <= 41.94 &&
+            rainPosition.z >= 18.18 && rainPosition.z <= 25.54 &&
+            rainPosition.y <= 17.10 && rainPosition.y >= 14.89) discard;
         gl_FragColor = vec4(mix(tint, vec3(0.86, 0.93, 1.0), indoor), opacity);
         #include <colorspace_fragment>
       }
@@ -212,8 +228,10 @@ export function installFloodRain(scene, sun, ambient) {
   scene.add(rain);
 
   const updateLightning = installLightning(scene, sun, ambient);
-  const update = (dt, windowOpen = false) => {
-    material.uniforms.windowOpen.value = windowOpen;
+  const update = (dt, windows) => {
+    for (let i = 0; i < windows.length; i++) {
+      material.uniforms.windowOpen.value[i] = Number(windows[i].admitsRain);
+    }
     material.uniforms.elapsed.value += dt;
     updateLightning(dt);
   };

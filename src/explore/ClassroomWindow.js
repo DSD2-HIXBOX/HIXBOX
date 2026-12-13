@@ -10,6 +10,17 @@ export const classroomWindowOpening = new Box3(
   new Vector3(30.834, 6.994, -8.203),
   new Vector3(30.867, 8.097, -7.260),
 );
+// The second pane in the left bank repeats the right bank on the same two tracks.
+const leftWindowOpening = classroomWindowOpening.clone().translate(new Vector3(0.00067, 0, 4.5));
+export const classroomSashes = [
+  { paneName: 'node:7982', bounds: classroomWindowOpening },
+  { paneName: 'node:7950', bounds: leftWindowOpening },
+  {
+    paneName: 'node:7954',
+    bounds: new Box3(new Vector3(30.864, 6.994, -5.543), new Vector3(30.897, 8.097, -4.599)),
+    rearTrackOffset: -0.062,
+  },
+];
 const openOffset = 0.9;
 const closeTime = 0.85;
 
@@ -69,35 +80,47 @@ function matchClassroomWindowWood(root, woodFrame, woodIndices) {
   whiteFrame.geometry.setIndex(remaining);
 }
 
-export function installClassroomWindow(root) {
+export function installClassroomWindows(root) {
   const frame = root.getObjectByName(PropertyBinding.sanitizeNodeName(frameNode));
-  const pane = root.getObjectByName(PropertyBinding.sanitizeNodeName('node:7982'));
-  if (!frame?.isMesh || !pane?.isMesh || !frame.geometry.index) return null;
+  if (!frame?.isMesh || !frame.geometry.index) throw new Error('교실 창틀을 찾지 못했습니다.');
 
+  const windows = classroomSashes.map(({ paneName, bounds, rearTrackOffset }) => ({
+    pane: root.getObjectByName(PropertyBinding.sanitizeNodeName(paneName)),
+    bounds, rearTrackOffset,
+    indices: [],
+  }));
   root.updateMatrixWorld(true);
   const { geometry } = frame;
   const position = geometry.attributes.position;
-  const point = new Vector3();
-  const stationary = [], sliding = [];
+  const points = [new Vector3(), new Vector3(), new Vector3()];
+  const stationary = [];
   for (let i = 0; i < geometry.index.count; i += 3) {
-    const triangle = [geometry.index.getX(i), geometry.index.getX(i + 1), geometry.index.getX(i + 2)];
-    const isSash = triangle.every(index => classroomWindowOpening.containsPoint(
-      point.fromBufferAttribute(position, index).applyMatrix4(frame.matrixWorld),
-    ));
-    (isSash ? sliding : stationary).push(...triangle);
+    const triangle = points.map((point, corner) => {
+      const index = geometry.index.getX(i + corner);
+      point.fromBufferAttribute(position, index).applyMatrix4(frame.matrixWorld);
+      return index;
+    });
+    const section = windows.find(({ bounds }) => points.every(point => bounds.containsPoint(point)));
+    (section?.indices ?? stationary).push(...triangle);
   }
-  if (!sliding.length || !stationary.length) return null;
+  if (windows.some(({ pane, indices }) => !pane?.isMesh || !indices.length)) {
+    throw new Error('교실의 슬라이딩 창문을 찾지 못했습니다.');
+  }
 
-  matchClassroomWindowWood(root, frame, sliding);
+  matchClassroomWindowWood(root, frame, windows[0].indices);
+  frame.geometry = geometry.clone();
+  frame.geometry.setIndex(stationary);
+  return windows.map(({ pane, bounds, indices, rearTrackOffset }) =>
+    installSash(root, frame, geometry, pane, bounds, indices, rearTrackOffset));
+}
 
+function installSash(root, frame, geometry, pane, openingBounds, sliding, rearTrackOffset = 0) {
   const sashGeometry = geometry.clone();
   sashGeometry.setIndex(sliding);
   const trim = new Mesh(sashGeometry.toNonIndexed(), frame.material);
   sashGeometry.dispose();
   trim.name = 'ClassroomWindowSash';
   frame.add(trim);
-  frame.geometry = geometry.clone();
-  frame.geometry.setIndex(stationary);
 
   const sash = new Group();
   sash.name = 'ClassroomSlidingWindow';
@@ -110,26 +133,29 @@ export function installClassroomWindow(root) {
   const target = new Object3D();
   target.userData.interactionLabel = () => 'E : 창문 닫기';
   target.userData.onInteract = () => { closing = true; };
-  sash.position.z = openOffset;
+  sash.position.set(rearTrackOffset, 0, openOffset);
 
+  const centerZ = (openingBounds.min.z + openingBounds.max.z) / 2;
   return {
-    openingBounds: classroomWindowOpening,
+    target, openingBounds, centerZ,
     get isOpen() { return progress < 1; },
     get admitsRain() { return !closing; },
     nearby({ x, y, z }) {
       return progress < 1 && x >= 30.87 && x <= 32.65 &&
-        Math.abs(y - 5.7496) < 0.4 && Math.abs(z + 7.73) < 1.12 ? target : null;
+        Math.abs(y - 5.7496) < 0.4 && Math.abs(z - centerZ) < 1.12 ? target : null;
     },
     update(dt) {
       if (!closing || progress === 1) return;
       progress = Math.min(1, progress + dt / closeTime);
       const eased = progress * progress * (3 - 2 * progress);
       sash.position.z = openOffset * (1 - eased);
+      // Keep the fourth pane behind the third until it seats in its original jamb.
+      sash.position.x = rearTrackOffset * Math.min(1, sash.position.z / 0.04);
     },
     reset() {
       closing = false;
       progress = 0;
-      sash.position.z = openOffset;
+      sash.position.set(rearTrackOffset, 0, openOffset);
     },
   };
 }

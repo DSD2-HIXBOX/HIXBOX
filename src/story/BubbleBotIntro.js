@@ -11,5 +11,5 @@ export const bubbleBotIntroLines = Object.freeze([
 
 // BubbleBot's self-introduction. onEnd runs once the last line's voice has finished.
 export function playBubbleBotIntro(ui, onEnd, { lines = bubbleBotIntroLines, mouth } = {}) {
-  playBubbleBotLines(ui, lines, { mouth, onEnd: () => onEnd?.() });
+  playBubbleBotLines(ui, 'intro', lines, { mouth, onEnd: () => onEnd?.() });
 }

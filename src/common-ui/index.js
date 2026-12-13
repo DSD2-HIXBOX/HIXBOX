@@ -68,6 +68,7 @@ export function createCommonUI({
 
   const subtitle = find('.hix-agent');
   const hint = find('.hix-hint');
+  const warning = find('.hix-warning');
   const dialog = find('dialog');
   const media = new Set();
   const events = [];
@@ -220,6 +221,7 @@ export function createCommonUI({
 
   return {
     get paused() { return paused; },
+    get warningVisible() { return !root.hidden && !warning.hidden; },
     get agent() { return identityForScenario(); },
     setScenario(value) {
       if (value === currentScenario) return;
@@ -260,7 +262,11 @@ export function createCommonUI({
       }
       if (speech && (speech.remaining -= ms) <= 0) hideSpeech();
     },
-    mission(value) { missionJob = null; transitionMission(value); },
+    mission(value, { immediate = false } = {}) {
+      missionJob = null;
+      if (immediate) renderMission(value, timing.missionEnter);
+      else transitionMission(value);
+    },
     updateMissionProgress(value) { if (!mission.hidden && !missionJob) setProgress(value); },
     // { keep: true } leaves the completed card on screen when there is no next mission.
     completeMission(next, { keep = false } = {}) {
@@ -314,7 +320,12 @@ export function createCommonUI({
       };
       try {
         identity.setExpression?.(expression, identity.model);
-        current.audio = identity.play?.({ text, expression, volume, voice: identity.voice });
+        current.audio = identity.play?.({
+          text, expression, volume, voice: identity.voice,
+          setCaption(value) {
+            if (speech === current) subtitle.querySelector('p').textContent = value;
+          },
+        });
         if (current.audio) {
           media.add(current.audio);
           Promise.resolve(current.audio.finished).then(complete, captionOnly);
@@ -325,19 +336,22 @@ export function createCommonUI({
       } catch {
         captionOnly();
       }
+      return complete; // Dismiss this utterance only while it still owns the subtitle.
     },
     dismissSpeech: hideSpeech,
     warning(message) {
       media.delete(warningAudio);
       warningAudio?.stop();
       warningAudio = undefined;
-      const warning = find('.hix-warning');
       warning.hidden = !message;
       warning.querySelector('p').textContent = message ?? '';
       if (!message) return;
+      const dismiss = () => {
+        if (warning.querySelector('p').textContent === message) this.warning(null);
+      };
       try {
         const audio = playWarning?.({ volume });
-        if (!audio) return;
+        if (!audio) return dismiss;
         warningAudio = audio;
         media.add(audio);
         const completed = () => {
@@ -349,6 +363,7 @@ export function createCommonUI({
       } catch {
         // Keep the visual warning active when the audio cannot play.
       }
+      return dismiss;
     },
     record(event) { events.push(event); },
     finish() {

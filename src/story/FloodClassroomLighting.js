@@ -15,6 +15,21 @@ const secondFloorCorridors = [
 const secondFloorRange = { low: 5.70, high: 8.79 };
 const fadeWidth = 0.45;
 
+// Interior finishes along the two window banks of the starting classroom.
+// Their frames lie outside the classroom footprint, on either side of x=30.85.
+const windowWall = { min: [30.74, 5.75, -10.66], max: [31.32, 8.78, -1.44] };
+const windowFinishes = new Set(['Front Default', 'window frame', '[Cladding Stucco White]1', 'floor terrazzo']);
+const windowWallMask = `
+  vec3 p = classroomWorldPosition;
+  vec3 low = vec3(${windowWall.min.join(', ')});
+  vec3 high = vec3(${windowWall.max.join(', ')});
+  vec3 fade = vec3(0.03, 0.05, 0.08);
+  vec3 inside = smoothstep(low, low + fade, p) * (1.0 - smoothstep(high - fade, high, p));
+  float windowWallMask = inside.x * inside.y * inside.z;
+  // Exterior views (including CCTV) see the original sunlit frame surfaces.
+  windowWallMask *= smoothstep(30.97, 31.11, cameraPosition.x);
+`;
+
 export function installFloodClassroomLighting(meshBounds, onBlackout, stairWells = []) {
   const stairs = stairWells.map(({ min, max }) => ({
     min: [min[0] - 0.25, min[2] - 0.25],
@@ -24,14 +39,20 @@ export function installFloodClassroomLighting(meshBounds, onBlackout, stairWells
   const lightingAreas = [...classrooms, lobby, ...secondFloorPaths];
   const power = { value: 1 };
   const selectedMaterials = new Set();
+  const windowMaterials = new Set();
   for (const { o, box } of meshBounds) {
     if (box.max.y < 2.6 || box.min.y > 14.95) continue;
-    if (!lightingAreas.some(({ min, max }) =>
+    const inLightingArea = lightingAreas.some(({ min, max }) =>
       box.max.x >= min[0] && box.min.x <= max[0] &&
-      box.max.z >= min[1] && box.min.z <= max[1])) continue;
+      box.max.z >= min[1] && box.min.z <= max[1]);
+    const atWindowWall = box.max.x >= windowWall.min[0] && box.min.x <= windowWall.max[0]
+      && box.max.z >= windowWall.min[2] && box.min.z <= windowWall.max[2]
+      && box.max.y >= windowWall.min[1] && box.min.y <= windowWall.max[1];
 
     for (const material of Array.isArray(o.material) ? o.material : [o.material]) {
-      if (material.isMeshStandardMaterial && !material.transparent) selectedMaterials.add(material);
+      if (!material.isMeshStandardMaterial || material.transparent) continue;
+      if (atWindowWall && windowFinishes.has(material.name.trim())) windowMaterials.add(material);
+      if (inLightingArea) selectedMaterials.add(material);
     }
   }
 
@@ -42,11 +63,12 @@ export function installFloodClassroomLighting(meshBounds, onBlackout, stairWells
   const pathMask = secondFloorPaths.map(({ min, max }) =>
     `pathMask = max(pathMask, classroomCoverage(${vector(min)}, ${vector(max)}));`
   ).join('\n');
-  for (const material of selectedMaterials) {
+  for (const material of new Set([...selectedMaterials, ...windowMaterials])) {
+    const targetsWindow = windowMaterials.has(material);
     // Preserve the elevator shaft cut on school meshes that share this material.
     const compileBase = material.onBeforeCompile;
     const baseProgramKey = material.customProgramCacheKey();
-    material.customProgramCacheKey = () => `${baseProgramKey}|flood-classroom-lighting`;
+    material.customProgramCacheKey = () => `${baseProgramKey}|flood-classroom-lighting|${targetsWindow}`;
     material.onBeforeCompile = (shader, renderer) => {
       compileBase.call(material, shader, renderer);
       shader.uniforms.classroomPower = power;
@@ -74,8 +96,16 @@ export function installFloodClassroomLighting(meshBounds, onBlackout, stairWells
               classroomWorldPosition.y <= ${secondFloorRange.high.toFixed(2)}) {
             ${pathMask}
           }
-          float outage = max(max(classroomMask, lobbyMask), 0.83 * pathMask) * (1.0 - classroomPower);
-          // Preserve direct window light and a floor of indirect light for navigation.
+          float coverage = max(max(classroomMask, lobbyMask), 0.83 * pathMask);
+          ${targetsWindow ? `
+            ${windowWallMask}
+            coverage = max(coverage, 0.90 * windowWallMask);
+            float shade = windowWallMask * (1.0 - classroomPower);
+            reflectedLight.directDiffuse *= 1.0 - 0.20 * shade;
+            reflectedLight.directSpecular *= 1.0 - 0.20 * shade;
+          ` : ''}
+          float outage = coverage * (1.0 - classroomPower);
+          // Retain enough indirect light for navigation.
           reflectedLight.indirectDiffuse *= 1.0 - 0.72 * outage;
           reflectedLight.indirectSpecular *= 1.0 - 0.55 * outage;
           reflectedLight.indirectDiffuse += diffuseColor.rgb *

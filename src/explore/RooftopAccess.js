@@ -1,30 +1,50 @@
-// World-space bounds of the green canopy above the north staircase.
-const canopyMaterial = '22재질';
+import { BackSide, BufferGeometry, DoubleSide, Mesh, Vector3 } from 'three';
+
 // The two open rooftop doorways still have thin collision panels across
 // their frames. Keep the jambs, the surrounding walls and the roof railing.
-const removedCollision = [
-  { min: [35.73, 16.84, 18.44], max: [41.54, 17.11, 25.28] },
+export const rooftopDoorways = [
   { min: [34.026, 14.894, 18.276], max: [35.711, 16.947, 18.309] },
   { min: [34.277, 14.894, 25.407], max: [35.962, 16.947, 25.440] },
 ];
 const roofHeight = 14.896;
 
-export function removeRooftopCanopy(root) {
-  const canopy = [];
-  root.traverse(mesh => {
-    if (mesh.isMesh && mesh.material?.name === canopyMaterial &&
-        mesh.name === 'batch125NORMAL,POSITION,TEXCOORD_0351') {
-      canopy.push(mesh);
-    }
-  });
-  for (const mesh of canopy) mesh.removeFromParent();
+export function repairRooftopStairwell(root) {
+  // These are the original GLTFLoader mesh names. The wall batch also contains
+  // lower-storey geometry, so limit its interior finish to roof-level faces.
+  const walls = root.getObjectByName('batch126NORMAL,POSITION,TEXCOORD_0231');
+  const vault = root.getObjectByName('batch126NORMAL,POSITION,TEXCOORD_0261');
+  const ceiling = root.getObjectByName('batch125NORMAL,POSITION,TEXCOORD_0351');
+  if (!walls) return;
+  if (ceiling) ceiling.material = walls.material;
+  if (vault) {
+    vault.material = vault.material.clone();
+    vault.material.side = DoubleSide;
+  }
+
+  walls.updateWorldMatrix(true, false);
+  const { index, attributes } = walls.geometry;
+  const point = new Vector3();
+  const indices = [];
+  for (let i = 0; i < (index?.count ?? attributes.position.count); i += 3) {
+    const face = [0, 1, 2].map(j => index ? index.getX(i + j) : i + j);
+    if (face.every(j => point.fromBufferAttribute(attributes.position, j)
+      .applyMatrix4(walls.matrixWorld).y >= roofHeight - 0.005)) indices.push(...face);
+  }
+  const geometry = new BufferGeometry();
+  for (const [name, attribute] of Object.entries(attributes)) geometry.setAttribute(name, attribute);
+  geometry.setIndex(indices);
+  const finish = walls.material.clone();
+  finish.side = BackSide;
+  const lining = new Mesh(geometry, finish);
+  lining.name = 'RooftopStairwellInterior';
+  walls.add(lining);
 }
 
 export function prepareRooftopCollision(positions) {
   let write = 0;
   for (let read = 0; read < positions.length; read += 9) {
     if (positions[read + 1] >= 14.894 && positions[read + 1] <= 17.11 &&
-        removedCollision.some(({ min, max }) =>
+        rooftopDoorways.some(({ min, max }) =>
           [0, 3, 6].every(offset => min.every((lower, axis) => {
             const coordinate = positions[read + offset + axis];
             return coordinate >= lower && coordinate <= max[axis];

@@ -1,16 +1,23 @@
 import {
-  Color, DataTexture, LinearFilter, Mesh, PlaneGeometry, RedFormat, ShaderMaterial,
+  Color, DataTexture, DoubleSide, LinearFilter, Mesh, PlaneGeometry, RedFormat, ShaderMaterial,
 } from 'three';
 
 // The first-floor exterior windows span 3.90–5.60 m; the second floor is at 5.75 m.
 const initialLevel = 1.87;
 const firstFloorLevel = 2.6956;
-const maximumLevel = 4.7456;
-const riseDuration = 137.5 / 1.2; // About 1.2x the original rise speed.
+// Keep the original 2.05 m flood depth and rise speed, one storey higher.
+const floodDepth = 2.05;
+const risePerSecond = (firstFloorLevel + floodDepth - initialLevel) / (137.5 / 1.2);
 
 const surfaceWidth = 120, surfaceLength = 116;
 const surfaceX = 7, surfaceZ = 5;
 const groundMin = 1, groundRange = 3.5;
+
+export function cameraFloodDepth({ x, y, z }, waterHeight) {
+  if (!Number.isFinite(waterHeight) || Math.abs(x - surfaceX) > surfaceWidth / 2 ||
+      Math.abs(z - surfaceZ) > surfaceLength / 2) return 0;
+  return waterHeight - y;
+}
 
 function sampleFloodGround(collider) {
   // Bake a small height map from existing walkable geometry once at load.
@@ -35,9 +42,12 @@ function sampleFloodGround(collider) {
   return texture;
 }
 
-export function installFloodWater(scene, collider) {
+export function installFloodWater(scene, collider, secondFloorLevel = firstFloorLevel + 3.05) {
+  const maximumLevel = secondFloorLevel + floodDepth;
   const material = new ShaderMaterial({
     transparent: true,
+    side: DoubleSide,
+    forceSinglePass: true,
     depthWrite: false,
     uniforms: {
       elapsed: { value: 0 },
@@ -166,7 +176,7 @@ export function installFloodWater(scene, collider) {
 
   return (dt) => {
     material.uniforms.elapsed.value += dt;
-    const progress = Math.min(material.uniforms.elapsed.value / riseDuration, 1);
-    surface.position.y = initialLevel + (maximumLevel - initialLevel) * progress;
+    surface.position.y = Math.min(maximumLevel, initialLevel + risePerSecond * material.uniforms.elapsed.value);
+    return surface.position.y;
   };
 }
