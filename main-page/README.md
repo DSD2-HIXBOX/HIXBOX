@@ -16,7 +16,7 @@ Node.js 22 LTS에서 `npm install` 후 `npm run dev`로 실행합니다.
 ## 메인만 배포
 
 메인: https://dsd2-hixbox.github.io/HIXBOX/
-지진: https://dsd2-hixbox.github.io/HIXBOX-earthquake/
+지진: https://jinseulgi.github.io/HIXBOX-earthquake/
 
 메인 배포에는 소개 화면·캐릭터·선택 로비·소개용 학교 모형만 포함합니다.
 지진 버튼은 독립 GitHub Pages로 이동합니다. 다른 세 콘텐츠의 기존 선택 이벤트는 유지합니다.
@@ -31,5 +31,5 @@ node main-page/scripts/build-site.mjs
 배포할 폴더는 main-page/dist/입니다.
 소개용 학교 모형은 원본 SHA-256 검증을 유지한 gzip 분할 파일로 제공하며, 학교 체험용 GLB·충돌·지진 스토리를 복사하지 않습니다.
 GitHub Pages 소스는 HIXBOX 저장소의 gh-pages 브랜치입니다. 편집 소스는 main-page 브랜치에 유지합니다.
-지진 편집 소스는 기존 earthquake 브랜치에 남아 있고 HIXBOX-earthquake 저장소에는 배포 파일만 보관합니다.
+현재 지진 편집 소스와 자동 배포 설정은 개인 저장소 https://github.com/jinseulgi/HIXBOX-earthquake 에 있습니다. 기존 팀 earthquake 브랜치와 팀 지진 사이트는 보존합니다.
 API 키는 어느 정적 저장소에도 넣지 않습니다.
