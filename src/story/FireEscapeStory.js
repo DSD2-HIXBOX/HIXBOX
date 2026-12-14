@@ -1,7 +1,12 @@
 export const INTRO_SECONDS = 4;
 export const ANNOUNCEMENT_SECONDS = 8.5;
-export const WINDOW_SECONDS = 1;
 const OXYGEN_LOSS_PER_SECOND = 2;
+
+export function isMainForecourt({x, y, z}, outerDoors) {
+  // The forecourt starts past the outer door line, outside the vestibule.
+  return y >= 1.4 && y <= 2.95 && x >= 14.1 && z >= 16.7 && z <= 27.5 &&
+    outerDoors.some(({config}) => x <= config.min[0] - .22);
+}
 
 export class FireEscapeStory {
   constructor() {
@@ -14,7 +19,6 @@ export class FireEscapeStory {
     this.alarm = false;
     this.announced = false;
     this.smokeSeconds = 0;
-    this.windowFocus = 0;
     this.completed = false;
     this.leftClassroom = false;
     this.oxygen = 100;
@@ -30,7 +34,7 @@ export class FireEscapeStory {
     return this.alarm && this.step <= 2;
   }
 
-  update(dt, {nearDoor, doorOpened = false, lookingAtWindow, crossedClassroomDoor = false, passedCorridor = false, announcementPlaying = false}) {
+  update(dt, {doorOpened = false, crossedClassroomDoor = false, passedCorridor = false, crossedMainExit = false, announcementPlaying = false}) {
     this.elapsed += dt;
     this.leftClassroom ||= crossedClassroomDoor;
     if (this.alarm) this.smokeSeconds += dt;
@@ -40,13 +44,20 @@ export class FireEscapeStory {
         this.announced = true;
         this.step = 2;
       }
-    } else if (this.step === 2 && (nearDoor || doorOpened)) {
+    } else if (this.step === 2 && (doorOpened || this.leftClassroom)) {
       this.step = 3;
-    } else if (this.step === 3) {
-      this.windowFocus = lookingAtWindow ? Math.min(WINDOW_SECONDS, this.windowFocus + dt) : 0;
-      if (this.windowFocus >= WINDOW_SECONDS) this.step = 4;
-    } else if (this.step === 4 && this.leftClassroom && passedCorridor) {
-      this.completed = true;
+
+    } else if (this.step >= 3 && this.step < 5 && this.leftClassroom && crossedMainExit) {
+      this.step = 5;
+    } else if (this.step === 3 && this.leftClassroom && passedCorridor) {
+      this.step = 4;
     }
+  }
+
+
+  reportEmergency(number, {school = false, fire = false} = {}) {
+    if (this.step !== 5 || this.completed || number !== '119' || !school || !fire) return false;
+    this.completed = true;
+    return true;
   }
 }

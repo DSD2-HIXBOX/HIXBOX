@@ -77,6 +77,7 @@ export function createCommonUI({
   let volume = 1;
   let missionJob;
   let missionTime = 0;
+  let visibleMissionNumber;
   let speech;
   let exitTimer;
   let warningAudio;
@@ -96,13 +97,14 @@ export function createCommonUI({
     `<button type="button" class="hix-menu-button${primary ? ' hix-primary' : ''}" data-action="${action}">${actionIcons[iconName] ? icon(actionIcons[iconName]) : ''}<span>${label}</span></button>`;
   const titles = {
     pause: '일시 정지', controls: '조작 방법', intro: '기본 조작 방법',
-    settings: '설정', restart: '다시 시작할까요?', home: '메인으로 돌아갈까요?', result: '체험 완료',
+    settings: '설정', restart: '다시 시작할까요?', home: '메인으로 돌아갈까요?', result: '체험 완료', quiz: '화재 대피 복습 퀴즈',
   };
 
   function show(next) {
     page = next;
     dialog.dataset.page = next;
     dialog.innerHTML = `<h2 id="hix-dialog-title">${titles[next]}</h2>`;
+    if (next === 'result' && result.title) dialog.firstElementChild.textContent = result.title;
     if (next === 'pause') {
       dialog.insertAdjacentHTML('beforeend', button('resume', '계속하기', 'resume', true) + button('controls', '조작 방법')
         + button('settings', '설정') + button('restart', '다시 시작') + button('home', '메인으로 돌아가기'));
@@ -120,6 +122,28 @@ export function createCommonUI({
         onVolume?.(volume);
         for (const audio of media) audio.setVolume(volume);
       };
+
+    } else if (next === 'quiz' && result.renderQuiz) {
+      dialog.append(result.renderQuiz());
+      dialog.insertAdjacentHTML('beforeend', button('quiz-result', '결과 보기로 돌아가기', 'back'));
+    } else if (next === 'result' && result.review) {
+      if (result.renderQuiz) dialog.insertAdjacentHTML('beforeend', button('quiz', '복습 퀴즈 풀기', 'controls', true));
+      const list = document.createElement('ol');
+      list.className = 'hix-action-review';
+      for (const {title, action, tip} of result.review) {
+        const item = document.createElement('li');
+        const heading = document.createElement('strong');
+        const observed = document.createElement('p');
+        const advice = document.createElement('p');
+        heading.textContent = title;
+        observed.textContent = action;
+        advice.textContent = tip;
+        item.append(heading, observed, advice);
+        list.append(item);
+      }
+      dialog.append(list);
+      dialog.insertAdjacentHTML('beforeend', button('resume', '계속 둘러보기', 'resume', true)
+        + button('restart', '다시 체험하기'));
     } else if (next === 'result') {
       const stars = document.createElement('div');
       stars.className = 'hix-stars';
@@ -163,12 +187,15 @@ export function createCommonUI({
 
   function cancel() {
     if (page === 'pause' || page === 'intro') resume();
+    else if (page === 'quiz') show('result');
     else if (page !== 'result') show(back);
   }
 
   root.addEventListener('click', event => {
     const action = event.target.closest('button')?.dataset.action;
     if (action === 'resume') resume();
+    if (action === 'quiz' && page === 'result' && result?.renderQuiz) show('quiz');
+    if (action === 'quiz-result' && page === 'quiz') show('result');
     if (action === 'back') show(back);
     if (action === 'pause') show('pause');
     if (['settings', 'controls', 'restart', 'home'].includes(action)) {
@@ -181,6 +208,7 @@ export function createCommonUI({
   dialog.addEventListener('cancel', event => { event.preventDefault(); cancel(); });
 
   function renderMission(value, duration) {
+    visibleMissionNumber = value?.number;
     mission.removeAttribute('data-fading');
     mission.querySelector('.hix-check').hidden = true;
     mission.hidden = !value;
@@ -220,6 +248,7 @@ export function createCommonUI({
 
   return {
     get paused() { return paused; },
+    get missionNumber() { return visibleMissionNumber; },
     get agent() { return identityForScenario(); },
     setScenario(value) {
       if (value === currentScenario) return;

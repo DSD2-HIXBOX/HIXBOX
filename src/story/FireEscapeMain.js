@@ -4,10 +4,14 @@ import {ExploreInteraction} from '../explore/ExploreInteraction.js';
 import {SmoothEye} from '../explore/SmoothEye.js';
 import {furnishFireClassroom} from './FireEscapeClassroom.js';
 import {FireEscapeAudio} from './FireEscapeAudio.js';
-import {FireEscapeEffects, WINDOW} from './FireEscapeEffects.js';
+import {finishFireElevator} from './FireEscapeElevator.js';
+import {FireEscapeEffects} from './FireEscapeEffects.js';
 import {FireEscapeGuidance, corridorRoute, paiLines} from './FireEscapeGuidance.js';
+import {FireEscapePai} from './FireEscapePai.js';
 import {FireEscapeSleeve} from './FireEscapeSleeve.js';
-import {FireEscapeStory, WINDOW_SECONDS} from './FireEscapeStory.js';
+import {createReportPhone} from './FireEscapeReportPhone.js';
+import {createFireTruck} from './FireEscapeTruck.js';
+import {FireEscapeStory, isMainForecourt} from './FireEscapeStory.js';
 import {fireEscapeStages, evaluateFireEscape} from './FireEscapeUI.js';
 import {accents} from '../common-ui/config.js';
 import {createCommonUI} from '../common-ui/index.js';
@@ -27,13 +31,18 @@ const FIRE_EFFECT_LAYER = 1;
 async function main() {
   const canvas = element('scene');
   const audio = new FireEscapeAudio();
-  const [world] = await Promise.all([loadFireEscapeWorld(canvas, setStatus), audio.preload()]);
+  const [world] = await Promise.all([loadFireEscapeWorld(canvas, setStatus), audio.preload(Object.values(paiLines).map(({file}) => file))]);
   const {renderer, scene, camera, rig, collision, classroomDoor} = world;
   furnishFireClassroom(scene, world.interactionWorld.root, collision, world.spawn.y);
   const story = new FireEscapeStory();
   const guidance = new FireEscapeGuidance();
   let guidancePlayback;
-  const deferredCaptions = [];
+  const truck = createFireTruck(scene, position => audio.playFireEngineSiren(position));
+  const actions = new Set();
+  const pai = await FireEscapePai.load();
+  pai.classroomDoor = classroomDoor;
+  pai.object.traverse(object => object.layers.set(FIRE_EFFECT_LAYER));
+  scene.add(pai.object);
   const sleeve = new FireEscapeSleeve();
   const effects = new FireEscapeEffects(scene, classroomDoor, world.interactionWorld.root);
   // Smoke and other non-depth-writing effects must not become solid in the outline depth pass.
@@ -60,7 +69,7 @@ async function main() {
   const selection = createSelectionTargets(outlines);
   const ui = createCommonUI({
     scenario: SCENARIO,
-    extraControls: [['C', '낮은 자세'], ['F', '소매로 입 가리기'], ['R', '재시작']],
+    extraControls: [['C', '낮은 자세'], ['F', '소매로 입 가리기'], ['R', '재시작'], ['V', '휴대폰 꺼내기']],
     playWarning: null,
     onPause(paused) {
       if (paused) {
@@ -80,14 +89,33 @@ async function main() {
     onVolume: volume => audio.setVolume(volume),
     evaluate: evaluateFireEscape,
   });
+
+  const phone = createReportPhone(canvas.parentElement.querySelector('.hix-ui'), {
+    onReport(number, keywords) {
+      if (!story.reportEmergency(number, keywords)) return false;
+      ui.hint(null);
+      recordAction('reported-fire');
+      return true;
+    },
+
+    onClose: begin,
+    onReceipt() {
+      guidancePlayback?.stop();
+      guidance.pending.length = 0;
+      begin(true);
+      playPai('praise');
+      truck.summon();
+    },
+  });
   const oxygen = document.createElement('section');
   oxygen.className = 'hix-panel fire-oxygen';
-  oxygen.innerHTML = '<strong>산소</strong><meter min="0" max="100" value="100" aria-label="남은 산소"></meter><span>100%</span>';
+  oxygen.innerHTML = '<strong>산소</strong><meter min="0" max="100" value="100" aria-label="남은 산소"></meter><div class="fire-oxygen-tube" aria-hidden="true"><div class="fire-oxygen-liquid"></div></div><span class="fire-oxygen-value">100%</span>';
   canvas.parentElement.querySelector('.hix-ui').append(oxygen);
   const oxygenMeter = oxygen.querySelector('meter');
   const oxygenLabel = oxygen.querySelector('span');
 
-  function updateOxygenHUD() {
+  function updateOxygenHUD(losingOxygen = false) {
+    oxygen.classList.toggle('is-draining', losingOxygen);
     const value = Math.ceil(story.oxygen);
     oxygenMeter.value = value;
     oxygenLabel.textContent = value + '%';
@@ -97,15 +125,19 @@ async function main() {
   const smoothEye = new SmoothEye(STANDING_EYE);
   const doorTargets = world.interactionWorld.targets;
   const landing = world.elevator.landings.find(({floor}) => Math.abs(floor - world.spawn.y) < .1);
-  for (const door of landing.doorMeshes) {
-    door.material.emissive.set(accents[SCENARIO]);
-    door.material.emissiveIntensity = 0;
-  }
-  const corridorTargets = [...doorTargets, ...landing.targets];
+  finishFireElevator(landing, accents[SCENARIO]);
+  const exits = world.doors.doors.filter(door => door.id.startsWith('exit-'));
+
+  // The ground-floor north vestibule has two inner and two outer door sets.
+  const mainEntrance = exits.filter(door => ['exit-6', 'exit-7', 'exit-8', 'exit-9'].includes(door.id));
+  const outerMainDoors = mainEntrance.filter(door => door.id === 'exit-8' || door.id === 'exit-9');
+  const exitByTarget = new Map(exits.flatMap(door => door.leaves.map(({pivot}) => [pivot, door])));
+  const canUseExit = door => story.leftClassroom && Math.abs(rig.position.y - door.config.floor) < .4;
+  const corridorTargets = [...doorTargets, ...landing.targets, ...exitByTarget.keys()];
   for (const target of landing.targets) {
     target.userData.interaction = '엘리베이터 타기';
     target.userData.onInteract = () => {
-      ui.record('selected-elevator');
+      recordAction('selected-elevator');
       if (guidancePlayback?.line !== 'elevator' && !guidance.pending.includes('elevator')) {
         guidance.pending.unshift('elevator');
       }
@@ -113,7 +145,17 @@ async function main() {
   }
   const allTargets = [...doorTargets, ...effects.belongingTargets];
   const isClassroomDoor = target => doorTargets.includes(target);
-  const interactionWorld = {...world.interactionWorld};
+  const interactionWorld = {
+    ...world.interactionWorld,
+    acceptTransparentHit({object}) {
+      // Clear glass is a valid aim surface only on the operable exit leaves.
+      for (let node = object; node; node = node.parent) {
+        const door = exitByTarget.get(node);
+        if (door) return canUseExit(door);
+      }
+      return false;
+    },
+  };
   const interaction = new ExploreInteraction(interactionWorld, () => {});
   selection.setDefaults([...classroomDoor.leaves.map(({pivot: target}) => ({
     target,
@@ -124,6 +166,11 @@ async function main() {
     group: landing,
     isSelectable: () => story.leftClassroom,
     canInteract: () => story.leftClassroom,
+  })), ...Array.from(exitByTarget, ([target, door]) => ({
+    target,
+    group: door,
+    isSelectable: () => canUseExit(door),
+    canInteract: () => canUseExit(door),
   })), {
     target: stairGuide,
     isSelectable: () => guidance.stairsReached,
@@ -136,18 +183,13 @@ async function main() {
   for (const {target} of belongingChoices) {
     target.userData.interaction = '소지품';
     target.userData.onInteract = () => {
-      ui.record('selected-belonging');
-      speakStory({
-        text: '화재가 났을 때는 소지품을 챙기지 말고 두고 대피해요.',
-        expression: 'incorrect',
-        timeoutMs: 5000,
-      });
+      recordAction('selected-belonging');
+      if (!guidance.pending.includes('belonging') && guidancePlayback?.line !== 'belonging') {
+        guidance.pending.push('belonging');
+      }
     };
   }
-  const ray = new THREE.Ray();
-  const point = new THREE.Vector3();
   const previousPosition = new THREE.Vector3();
-  const wallCheck = new THREE.Raycaster();
   let started = false;
   let playing = false;
   let inputLocked = false;
@@ -176,8 +218,9 @@ async function main() {
   }
 
   function showPlaying(locked) {
+    if (phone.open) return;
     const wasPlaying = playing;
-    playing = locked && !ui.paused && document.pointerLockElement === canvas;
+    playing = locked && !ui.paused && (document.pointerLockElement === canvas || (story.completed && pc.dragMode));
     previousTime = 0;
     pc.keys.clear();
     if (playing) {
@@ -198,44 +241,48 @@ async function main() {
   };
 
 
-  function speakStory(caption) {
-    if (guidancePlayback) deferredCaptions.push(caption);
-    else ui.speak(caption);
+
+  function recordAction(action) {
+    if (actions.has(action)) return;
+    actions.add(action);
+    ui.record(action);
   }
 
   function updateGuidance(elapsed, smoke) {
     if (story.leftClassroom) guidance.reachStairs(rig.position, world.spawn.y);
     stairGuide.visible = guidance.stairsReached;
     const route = story.leftClassroom ? corridorRoute(rig.position, classroomDoor) : null;
-    if (!story.completed) guidance.update(elapsed, smoke, posture.crouched, route);
+    guidance.update(elapsed, smoke, posture.crouched, story.step >= 4 ? null : route,
+      effects.isInCorridor(rig.position));
+
+    if (guidance.smokeWarned) recordAction('upright-smoke');
+    if (guidance.routeWarned) recordAction('wrong-route');
     if (guidancePlayback || audio.announcing) return;
     const next = guidance.pending.shift();
-    if (!next) {
-      if (deferredCaptions.length) ui.speak(deferredCaptions.shift());
-      return;
-    }
 
-    const {text, file} = paiLines[next];
-    ui.speak({text, expression: next === 'elevator' ? 'incorrect' : undefined}, {
-      ...ui.agent,
-      play({volume}) {
-        const playback = audio.playGuidance(file, volume);
-        playback.line = next;
-        guidancePlayback = playback;
-        const clear = () => {
-          if (guidancePlayback === playback) guidancePlayback = undefined;
-        };
-        playback.finished.then(clear, clear);
-        return playback;
-      },
+    if (next) playPai(next);
+  }
+
+  function playPai(next) {
+    const {file, mood} = paiLines[next];
+    const playback = audio.playGuidance(file, pai.position);
+    playback.mood = mood;
+    playback.line = next;
+    guidancePlayback = playback;
+    playback.finished.then(() => {
+      if (guidancePlayback === playback) guidancePlayback = undefined;
     });
   }
 
   function reset() {
+    phone.reset();
+    truck.reset();
+    actions.clear();
     guidance.reset();
     stairGuide.visible = false;
+    guidancePlayback?.stop();
     guidancePlayback = undefined;
-    deferredCaptions.length = 0;
+    pai.reset();
     story.reset();
     for (const door of landing.doorMeshes) door.material.emissiveIntensity = 0;
     updateOxygenHUD();
@@ -271,10 +318,12 @@ async function main() {
     ui.introduction();
   }
 
-  function begin() {
+  function begin(allowDrag = false) {
     audio.unlock();
     pc.start().then(locked => {
-      if (!locked) {
+      if (!locked && allowDrag && pc.dragMode) {
+        showPlaying(true);
+      } else if (!locked) {
         pc.dragMode = false;
         showPlaying(false);
         element('menu').hidden = false;
@@ -289,12 +338,15 @@ async function main() {
   function aimedTarget() {
     if (!story.alarm) return null;
     interactionWorld.targets = story.leftClassroom ? corridorTargets : story.canSelectBelongings ? allTargets : doorTargets;
+    interactionWorld.doors = story.leftClassroom
+      ? [classroomDoor, ...exits.filter(canUseExit)]
+      : [classroomDoor];
     camera.updateWorldMatrix(true, false);
     return interaction.fromCamera(camera);
   }
 
   function usableTarget(target) {
-    const active = isClassroomDoor(target) || (story.leftClassroom && landing.targets.includes(target)) ||
+    const active = isClassroomDoor(target) || exitByTarget.has(target) || (story.leftClassroom && landing.targets.includes(target)) ||
       (story.canSelectBelongings && effects.belongingObjects.includes(target));
     return active && !inputLocked && selection.canInteract(target) ? target : null;
   }
@@ -303,8 +355,7 @@ async function main() {
     if (!playing || inputLocked) return true;
     const target = usableTarget(aimedTarget());
     if (target) {
-      const selectedDoor = isClassroomDoor(target);
-      if (selectedDoor && !guidancePlayback) ui.dismissSpeech();
+      audio.unlock();
       interaction.activate(target);
       audio.select();
     }
@@ -313,8 +364,19 @@ async function main() {
 
   document.addEventListener('keydown', event => {
     if (!playing || inputLocked || event.repeat) return;
+
     if (event.code === 'KeyR') reset();
+    if (event.code === 'KeyV' && story.step === 5 && !story.completed) {
+      playing = false;
+      pc.keys.clear();
+      previousTime = 0;
+      ui.hint(null);
+      audio.suspend();
+      phone.show();
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
+    }
   });
+  canvas.addEventListener('click', () => { if (pc.dragMode && story.completed) begin(true); });
   element('start').addEventListener('click', start);
   element('restart').addEventListener('click', () => {
     reset();
@@ -329,12 +391,15 @@ async function main() {
     }
   });
   window.addEventListener('pagehide', () => {
+    phone.reset();
+    guidancePlayback?.stop();
     audio.stop();
     if (document.pointerLockElement === canvas) document.exitPointerLock();
   });
   document.addEventListener('visibilitychange', () => {
     previousTime = 0;
-    if (document.hidden) audio.stop();
+    if (document.hidden) audio.suspend();
+    else if (playing) audio.unlock();
   });
 
   function crossedClassroomExit(from, to) {
@@ -345,32 +410,15 @@ async function main() {
     return crossingZ >= min[2] && crossingZ <= max[2] && Math.abs(from.y - floor) < .3;
   }
 
-  function checkWindow() {
-    if (story.step !== 3 || rig.position.x >= WINDOW.min.x) return false;
-    camera.getWorldPosition(ray.origin);
-    camera.getWorldDirection(ray.direction);
-    const hit = ray.intersectBox(WINDOW, point);
-    if (!hit || ray.origin.distanceTo(hit) > 5) return false;
-    wallCheck.set(ray.origin, ray.direction);
-    wallCheck.far = ray.origin.distanceTo(hit) - .04;
-    return !wallCheck.intersectObjects(world.interactionWorld.occluders, false).some(result => {
-      const material = result.object.material;
-      return !(material.transparent && material.opacity < .35) &&
-        !world.interactionWorld.ignoreOccluderHit?.(result);
-    });
-  }
 
-  function checkOpenHallway() {
-    if (story.step !== 3 || classroomDoor.progress < .7 || rig.position.x < 38.65) return false;
-    camera.getWorldPosition(ray.origin);
-    camera.getWorldDirection(ray.direction);
-    point.copy(effects.smokeSight).sub(ray.origin);
-    const distance = point.length();
-    if (!distance || distance > 7 || ray.direction.dot(point.normalize()) < .94) return false;
-    wallCheck.set(ray.origin, point);
-    wallCheck.far = distance - .25;
-    return !wallCheck.intersectObjects(world.interactionWorld.occluders, false).some(hit =>
-      !world.interactionWorld.ignoreOccluderHit?.(hit) && !(hit.object.material.transparent && hit.object.material.opacity < .35));
+  function crossedMainExit(from, to) {
+    return outerMainDoors.some(door => {
+      const {min, max, floor} = door.config;
+      const outsideX = min[0] - .20;
+      if (door.progress <= 0 || from.x < outsideX || to.x >= outsideX || Math.abs(from.y - floor) >= .4) return false;
+      const z = THREE.MathUtils.lerp(from.z, to.z, (outsideX - from.x) / (to.x - from.x));
+      return z >= min[2] && z <= max[2];
+    });
   }
 
   reset();
@@ -385,62 +433,90 @@ async function main() {
     if (playing && !document.hidden) {
       updatePosture(dt);
       previousPosition.copy(rig.position);
-      if (!inputLocked) pc.update(dt, rig, collision);
+      if (!inputLocked && story.alarm) pc.update(dt, rig, collision);
       smoothEye.update(Math.min(elapsed, .15), rig.position.y, camera);
       camera.updateWorldMatrix(true, false);
-      if (audio.alarm || !story.alarm) audio.updateListener(camera);
-      const lookingAtWindow = checkWindow() || checkOpenHallway();
-      const nearDoor = rig.position.x < classroomDoor.config.min[0] &&
-        Math.hypot(rig.position.x - classroomDoor.openingCenter.x, rig.position.z - classroomDoor.openingCenter.z) < 1.8;
+      audio.updateListener(camera);
       const alarmWasOn = story.alarm;
       const previousStep = story.step;
-      const wasCompleted = story.completed;
       const lowReady = collision.height <= LOW_HEIGHT && Math.abs(camera.position.y - LOW_EYE) < .025;
+
+      const crossedClassroom = crossedClassroomExit(previousPosition, rig.position);
+      if (crossedClassroom) pai.exitClassroom();
+      pai.update(camera, dt, guidancePlayback?.level() ?? 0, guidancePlayback?.mood, collision);
+      guidancePlayback?.update(pai.position);
+      const crossedOutside = story.step >= 3 && story.step < 5 && story.leftClassroom &&
+        (crossedMainExit(previousPosition, rig.position) || isMainForecourt(rig.position, outerMainDoors));
+      if (crossedClassroom) recordAction('left-classroom');
+      if (crossedOutside) recordAction('reached-outside');
+      if (previousPosition.y > world.spawn.y - 2.8 && rig.position.y <= world.spawn.y - 2.8 &&
+          collision.navigation.wells.some(({min, max}) => rig.position.x >= min[0] - .4 &&
+            rig.position.x <= max[0] + .4 && rig.position.z >= min[2] - .4 && rig.position.z <= max[2] + .4)) {
+        recordAction('descended-stairs');
+      }
       story.update(elapsed, {
-        nearDoor, doorOpened: classroomDoor.open, lookingAtWindow, announcementPlaying: audio.announcing,
-        crossedClassroomDoor: crossedClassroomExit(previousPosition, rig.position),
-        passedCorridor: effects.passedSmokeCorridor(rig.position),
+        doorOpened: classroomDoor.open, announcementPlaying: audio.announcing,
+        crossedClassroomDoor: crossedClassroom,
+        passedCorridor: effects.passedSmokeCorridor(rig.position) || rig.position.y < world.spawn.y - 2.8,
+        crossedMainExit: crossedOutside,
       });
       ui.tick(elapsed * 1000);
       if (!alarmWasOn && story.alarm) {
         audio.playAlarm(effects.alarm.position);
+        recordAction('heard-alarm');
         ui.warning(fireEscapeStages[0].caption);
         selection.setChoices(belongingChoices);
       }
       if (story.step !== previousStep) {
         const mission = fireEscapeStages[story.step - 1];
-        ui.completeMission(mission);
+        if (story.step > previousStep + 1) ui.mission(mission);
+        else ui.completeMission(mission);
         if (story.step === 2) ui.warning(null);
         selection.setChoices(story.canSelectBelongings ? belongingChoices : []);
-        speakStory({text: mission.caption});
+        if (story.step === 2) guidance.pending.push('classroom');
+        if (story.step === 5) guidance.pending.unshift('report');
       }
-      if (story.step === 3) ui.updateMissionProgress(story.windowFocus / WINDOW_SECONDS * 100);
       effects.update(story, camera, elapsed);
       sleeve.update(Math.min(elapsed, .12));
+
       const smoke = effects.smokeAt(rig.position);
+      const covered = sleeve.covering && sleeve.progress === 1;
+      if (smoke) {
+        recordAction('encountered-smoke');
+        if (posture.crouched && lowReady && covered) recordAction('protected-in-smoke');
+      }
+      const previousOxygen = story.oxygen;
+      story.updateOxygen(elapsed, smoke, posture.crouched && lowReady, covered);
+      const losingOxygen = story.oxygen < previousOxygen;
+      guidance.warnOxygen(previousOxygen, story.oxygen);
       updateGuidance(elapsed, smoke);
-      story.updateOxygen(elapsed, smoke,
-        posture.crouched && lowReady, sleeve.covering && sleeve.progress === 1);
-      updateOxygenHUD();
+      updateOxygenHUD(losingOxygen);
       world.doors.update(dt, rig.position);
       const aimed = aimedTarget();
       const usable = usableTarget(aimed);
-      const elevatorGlow = landing.targets.includes(usable) ? .65 : .16;
+      const elevatorGlow = landing.targets.includes(usable) ? .09 : .018;
       for (const door of landing.doorMeshes) {
         door.material.emissiveIntensity = story.leftClassroom ? elevatorGlow : 0;
       }
-      canvas.toggleAttribute('data-aimed', Boolean(lookingAtWindow || usable));
+      canvas.toggleAttribute('data-aimed', Boolean(usable));
       selection.update({aimed, inRange: usable, ms: elapsed * 1000});
-      ui.hint(isClassroomDoor(usable)
-        ? (classroomDoor.open ? '문 닫기' : '문 열기')
-        : usable?.userData.interaction);
-      if (!wasCompleted && story.completed) {
-        ui.dismissSpeech();
-        ui.completeMission();
-        ui.record('completed');
+      const exitDoor = exitByTarget.get(usable);
+      const selectedDoor = isClassroomDoor(usable) ? classroomDoor : exitDoor;
+
+      if (story.step === 5 && !story.completed) ui.hint('휴대폰 꺼내기', 'V');
+      else {
+        const openLabel = mainEntrance.includes(selectedDoor) ? '정문 열기' : exitDoor ? '출입문 열기' : '문 열기';
+        ui.hint(selectedDoor ? (selectedDoor.open ? '문 닫기' : openLabel) : usable?.userData.interaction);
       }
     } else {
       selection.update({enabled: started && element('menu').hidden, ms: dt * 1000});
+    }
+
+    if (!document.hidden && truck.update(elapsed)) {
+      recordAction('completed');
+      audio.playCompletion();
+      ui.completeMission();
+      ui.finish();
     }
     world.render(dt);
     camera.layers.disable(FIRE_EFFECT_LAYER);
@@ -449,7 +525,9 @@ async function main() {
     } finally {
       camera.layers.enable(FIRE_EFFECT_LAYER);
     }
-    if (playing) sleeve.render(renderer, camera);
+    if (playing) {
+      sleeve.render(renderer, camera);
+    }
   });
 }
 

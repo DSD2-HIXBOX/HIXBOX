@@ -195,3 +195,9 @@
   background: linear-gradient(150deg, #fffaf2, var(--hix-pastel));
   box-shadow: inset 0 1px 1px #fff, inset 0 -2px 2px #75644024, 0 2px 0 #514c3c4d, 0 4px 7px #17242c25;
 }
+
+.hix-ui .hix-action-review { margin: 0; padding-inline-start: 22px; }
+.hix-ui .hix-action-review li { padding: 8px 4px; }
+.hix-ui .hix-action-review li + li { border-top: 1px solid #6c51422b; }
+.hix-ui .hix-action-review p { margin-top: 3px; font-size: .88rem; }
+.hix-ui .hix-action-review p:last-child { color: var(--hix-muted); }

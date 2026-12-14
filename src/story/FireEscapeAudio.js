@@ -1,24 +1,108 @@
+const PAI_VOICE_GAIN = 1.2;
+
 export class FireEscapeAudio {
-  async preload() {
-    const response = await fetch(new URL('./audio/fire-escape-announcement.mp3', document.baseURI));
-    if (!response.ok) throw new Error('화재 안내 방송 파일을 불러오지 못했습니다.');
-    this.announcementBytes = await response.arrayBuffer();
+
+  async preload(guidanceFiles) {
+    const files = ['fire-escape-announcement.mp3', ...guidanceFiles];
+    const entries = await Promise.all(files.map(async file => {
+      const response = await fetch(new URL('./audio/' + file, document.baseURI));
+      if (!response.ok) throw new Error('음성 파일을 불러오지 못했습니다. ' + file);
+      return [file, await response.arrayBuffer()];
+    }));
+    this.bytes = new Map(entries);
+    this.decoded = new Map();
   }
 
   unlock() {
+    this.suspendAfterChime = false;
     this.context ??= new AudioContext();
-    this.context.resume().catch(() => {});
-    this.decoding ??= this.context.decodeAudioData(this.announcementBytes.slice(0));
-    this.decoding.catch(error => console.error('화재 안내 방송을 재생할 수 없습니다.', error));
+    if (this.context.state !== 'running') {
+      this.context.resume().catch(error => console.error('오디오를 시작할 수 없습니다.', error));
+    }
+  }
+
+  decode(file) {
+    if (!this.decoded.has(file)) {
+      this.decoded.set(file, this.context.decodeAudioData(this.bytes.get(file).slice(0)));
+    }
+    return this.decoded.get(file);
   }
 
   suspend() {
+    if (this.completionChime) {
+      this.suspendAfterChime = true;
+      return;
+    }
     this.context?.suspend().catch(() => {});
+  }
+
+
+  playFireEngineSiren(position) {
+    const context = this.context;
+    if (context?.state !== 'running') return;
+    const now = context.currentTime;
+    const siren = context.createOscillator();
+    const gain = context.createGain();
+    const panner = context.createPanner();
+    panner.positionX.value = position.x;
+    panner.positionY.value = position.y + 2;
+    panner.positionZ.value = position.z;
+    panner.refDistance = 32;
+    siren.type = 'triangle';
+    siren.connect(gain).connect(panner).connect(context.destination);
+    for (let i = 0; i < 3; i++) {
+      const start = now + i * .66;
+      siren.frequency.setValueAtTime(620, start);
+      siren.frequency.linearRampToValueAtTime(1080, start + .21);
+      siren.frequency.linearRampToValueAtTime(690, start + .53);
+      gain.gain.setValueAtTime(.001, start);
+      gain.gain.exponentialRampToValueAtTime(Math.max(.001, .14 * (this.volume ?? 1)), start + .06);
+      gain.gain.exponentialRampToValueAtTime(.001, start + .59);
+    }
+    this.siren = siren;
+    siren.start(now);
+    siren.stop(now + 2);
+    siren.onended = () => {
+      if (this.siren === siren) this.siren = null;
+      siren.disconnect();
+      gain.disconnect();
+      panner.disconnect();
+    };
+  }
+
+  playCompletion() {
+    const context = this.context;
+    if (!context || context.state !== 'running') return;
+    this.completionChime = true;
+    const now = context.currentTime;
+    const notes = [659.25, 880, 1046.5, 1318.51];
+    notes.forEach((frequency, index) => {
+      const tone = context.createOscillator();
+      const gain = context.createGain();
+      const start = now + index * .095;
+      tone.type = 'sine';
+      tone.frequency.value = frequency;
+      gain.gain.setValueAtTime(.001, start);
+      gain.gain.exponentialRampToValueAtTime(Math.max(.001, .11 * (this.volume ?? 1)), start + .014);
+      gain.gain.exponentialRampToValueAtTime(.001, start + .33);
+      tone.connect(gain).connect(context.destination);
+      tone.start(start);
+      tone.stop(start + .34);
+      tone.onended = () => {
+        tone.disconnect();
+        gain.disconnect();
+        if (index !== notes.length - 1) return;
+        this.completionChime = false;
+        if (this.suspendAfterChime) this.suspend();
+      };
+    });
   }
 
   setVolume(volume) {
     this.volume = volume;
+
     if (this.announcementGain) this.announcementGain.gain.value = volume;
+    if (this.guidanceGain) this.guidanceGain.gain.value = volume * PAI_VOICE_GAIN;
   }
 
   updateListener(camera) {
@@ -53,7 +137,7 @@ export class FireEscapeAudio {
     gain.gain.setValueAtTime(0, now);
     for (let pulse = 0; pulse < 9; pulse++) {
       const start = now + pulse * .85;
-      const level = pulse < 2 ? .075 : .017;
+      const level = pulse < 2 ? .14 : .035;
       alarm.frequency.setValueAtTime(520, start);
       alarm.frequency.linearRampToValueAtTime(740, start + .32);
       gain.gain.setValueAtTime(0, start);
@@ -67,9 +151,12 @@ export class FireEscapeAudio {
       if (this.alarm === alarm) this.alarm = null;
     };
 
+
+    const request = {};
+    this.announcementRequest = request;
     this.announcing = true;
-    this.decoding.then(buffer => {
-      if (this.alarm !== alarm) return;
+    this.decode('fire-escape-announcement.mp3').then(buffer => {
+      if (this.announcementRequest !== request) return;
       const voice = context.createBufferSource();
       voice.buffer = buffer;
       const voiceGain = context.createGain();
@@ -85,27 +172,72 @@ export class FireEscapeAudio {
       };
       voice.start(Math.max(context.currentTime, now + 1.4));
     }).catch(() => {
-      if (this.alarm === alarm) this.announcing = false;
+
+      if (this.announcementRequest === request) this.announcing = false;
     });
   }
 
 
-  playGuidance(file, volume) {
-    const clip = new Audio(new URL('./audio/' + file, document.baseURI));
-    clip.volume = volume;
-    let settle;
-    const finished = new Promise((resolve, reject) => {
-      settle = resolve;
-      clip.onended = resolve;
-      clip.onerror = reject;
-      clip.play().catch(reject);
+
+
+  playGuidance(file, position) {
+    const context = this.context;
+    const source = context.createBufferSource();
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 128;
+    const samples = new Float32Array(analyser.fftSize);
+    const panner = context.createPanner();
+    panner.panningModel = 'HRTF';
+    panner.refDistance = 2;
+    const gain = context.createGain();
+    gain.gain.value = (this.volume ?? 1) * PAI_VOICE_GAIN;
+    this.guidanceGain = gain;
+    source.connect(analyser).connect(panner).connect(gain).connect(context.destination);
+    const update = ({x, y, z}) => {
+      panner.positionX.value = x;
+      panner.positionY.value = y;
+      panner.positionZ.value = z;
+    };
+    update(position);
+
+    let started = false;
+    let stopped = false;
+    let finish;
+    const finished = new Promise(resolve => { finish = resolve; });
+    const stop = () => {
+      if (stopped) return;
+      stopped = true;
+      if (started) source.stop();
+      source.disconnect();
+      analyser.disconnect();
+      panner.disconnect();
+      gain.disconnect();
+      if (this.guidanceGain === gain) this.guidanceGain = null;
+      finish();
+    };
+    source.onended = () => {
+      started = false;
+      stop();
+    };
+    this.decode(file).then(buffer => {
+      if (stopped) return;
+      source.buffer = buffer;
+      source.start();
+      started = true;
+    }).catch(error => {
+      console.error('파이 음성을 재생할 수 없습니다.', file, error);
+      stop();
     });
     return {
       finished,
-      pause: () => clip.pause(),
-      resume: () => clip.play().catch(() => settle()),
-      stop: () => { clip.pause(); settle(); },
-      setVolume: value => { clip.volume = value; },
+      stop,
+      update,
+      level() {
+        analyser.getFloatTimeDomainData(samples);
+        let power = 0;
+        for (const sample of samples) power += sample * sample;
+        return Math.min(1, Math.sqrt(power / samples.length) * 5);
+      },
     };
   }
 
@@ -129,6 +261,9 @@ export class FireEscapeAudio {
   }
 
   stop() {
+    this.announcementRequest = null;
+    this.siren?.stop();
+    this.siren = null;
     this.alarm?.stop();
     this.selection?.stop();
     this.announcement?.stop();

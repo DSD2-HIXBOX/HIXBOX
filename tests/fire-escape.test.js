@@ -1,13 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {reportKeywords} from '../src/story/FireEscapeReportPhone.js';
 import {gzipSync} from 'node:zlib';
-import {ANNOUNCEMENT_SECONDS, FireEscapeStory, INTRO_SECONDS, WINDOW_SECONDS} from '../src/story/FireEscapeStory.js';
+import {ANNOUNCEMENT_SECONDS, FireEscapeStory, INTRO_SECONDS} from '../src/story/FireEscapeStory.js';
 import {collisionBytes} from '../src/story/FireEscapeWorld.js';
 import {FireEscapeEffects, smokeDensity} from '../src/story/FireEscapeEffects.js';
 
-const noInput = {nearDoor: false, lookingAtWindow: false};
-const arrival = {...noInput, nearDoor: true};
-const gaze = {...noInput, lookingAtWindow: true};
+const noInput = {};
 
 test('smoke is present at startup and keeps thickening without a stage change', () => {
   const densities = [0, 6, 18, 36, 60, 75].map(smokeDensity);
@@ -18,15 +17,15 @@ test('smoke is present at startup and keeps thickening without a stage change', 
 
 test('alarm and announcement precede free movement to the door', () => {
   const story = new FireEscapeStory();
-  story.update(INTRO_SECONDS - 1, arrival);
+  story.update(INTRO_SECONDS - 1, noInput);
   assert.equal(story.alarm, false);
   assert.equal(story.canSelectBelongings, false);
-  story.update(1, arrival);
+  story.update(1, noInput);
   assert.equal(story.alarm, true);
   assert.equal(story.canSelectBelongings, true);
-  story.update(ANNOUNCEMENT_SECONDS, {...arrival, announcementPlaying: true});
+  story.update(ANNOUNCEMENT_SECONDS, {...noInput, announcementPlaying: true});
   assert.equal(story.step, 1);
-  story.update(.1, arrival);
+  story.update(.1, noInput);
   assert.equal(story.step, 2);
   story.update(2, noInput);
   assert.equal(story.step, 2);
@@ -35,24 +34,33 @@ test('alarm and announcement precede free movement to the door', () => {
   assert.equal(story.canSelectBelongings, false);
 });
 
-test('window focus and traversing the classroom door and corridor are required to finish', () => {
+
+test('opening the classroom door starts evacuation without a window check', () => {
   const story = new FireEscapeStory();
-  story.update(INTRO_SECONDS, noInput);
-  story.update(ANNOUNCEMENT_SECONDS, noInput);
-  story.update(.1, arrival);
-  story.update(WINDOW_SECONDS * .8, gaze);
-  story.update(.1, noInput);
-  story.update(WINDOW_SECONDS * .8, gaze);
+  story.update(INTRO_SECONDS + ANNOUNCEMENT_SECONDS, noInput);
+  assert.equal(story.step, 2);
+  story.update(.1, {doorOpened: true});
   assert.equal(story.step, 3);
-  story.update(.5, gaze);
+  story.update(.1, {passedCorridor: true});
+  assert.equal(story.completed, false);
+  story.update(.1, {crossedClassroomDoor: true});
+  assert.equal(story.completed, false);
+  story.update(.1, {passedCorridor: true});
+
   assert.equal(story.step, 4);
-  story.update(.1, {...noInput, doorOpened: true, lowReady: true});
   assert.equal(story.completed, false);
-  story.update(.1, {...noInput, passedCorridor: true});
-  assert.equal(story.completed, false);
-  story.update(.1, {...noInput, crossedClassroomDoor: true});
-  assert.equal(story.completed, false);
-  story.update(.1, {...noInput, passedCorridor: true});
+  assert.equal(story.reportEmergency('119'), false);
+  story.update(.1, {doorOpened: true});
+  assert.equal(story.step, 4);
+  story.update(.1, {crossedMainExit: true});
+  assert.equal(story.step, 5);
+  assert.equal(story.reportEmergency('112'), false);
+
+  assert.equal(story.reportEmergency('119'), false);
+  assert.equal(story.reportEmergency('119', {school: true}), false);
+  assert.equal(story.reportEmergency('119', {fire: true}), false);
+  assert.equal(story.reportEmergency('119', reportKeywords('여기 공주 초등학교인데 학교에 불이 났어요!!')), true);
+  assert.equal(story.reportEmergency('119', {school: true, fire: true}), false);
   assert.equal(story.completed, true);
   story.reset();
   assert.deepEqual(story, new FireEscapeStory());
@@ -115,4 +123,24 @@ test('Pai uses corridor position relative to the classroom doorway', () => {
   assert.equal(at(.6, -1), 'wrong');
   assert.equal(at(.6, 1), 'right');
   assert.equal(at(3, 1), 'wrong');
+});
+
+test('Pai warns after five continuous seconds upright in dense corridor smoke', () => {
+  const guidance = new FireEscapeGuidance();
+  guidance.update(4, 'dense', false, null);
+  guidance.update(4.9, 'dense', false, null, true);
+  assert.deepEqual(guidance.pending, []);
+  guidance.update(.1, 'dense', true, null, true);
+  guidance.update(4.9, 'dense', false, null, true);
+  assert.deepEqual(guidance.pending, []);
+  guidance.update(.1, 'dense', false, null, true);
+  guidance.update(10, 'dense', false, null, true);
+  assert.deepEqual(guidance.pending, ['smoke']);
+});
+
+test('speech keywords accept Korean spacing and attached particles', () => {
+  assert.deepEqual(reportKeywords('공주초등학교인데요'), {school: true, fire: false});
+  assert.deepEqual(reportKeywords('학교에 불이 났어요'), {school: false, fire: true});
+  assert.deepEqual(reportKeywords('공주 초등학교에 불!'), {school: true, fire: true});
+  assert.deepEqual(reportKeywords('불편해요'), {school: false, fire: false});
 });

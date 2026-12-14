@@ -188,15 +188,18 @@ export function createOutlines(color, resolveMesh = target => target) {
 
   function render(renderer, scene, camera) {
     if (!entries.size || renderer.xr?.isPresenting) return;
+    let anyVisible = false;
     for (const { material, proxies, opacity, emphasis } of entries.values()) {
       material.opacity = opacity;
       material.color.setRGB(emphasis, 0, 0);
       for (const { source, proxy } of proxies) {
         proxy.visible = opacity > 0 && isVisible(source, camera);
+        anyVisible ||= proxy.visible;
         proxy.matrixWorld.copy(source.matrixWorld);
         if (source.isSkinnedMesh) proxy.bindMatrixInverse.copy(source.bindMatrixInverse);
       }
     }
+    if (!anyVisible) return;
     renderer.getViewport(viewport);
     const { z: width, w: height } = viewport;
     if (width < 1 || height < 1) return;

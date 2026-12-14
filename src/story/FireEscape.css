@@ -26,25 +26,224 @@ button:disabled { cursor: wait; opacity: .55; }
 
 .fire-oxygen {
   position: absolute;
-  right: var(--hix-edge);
+  right: calc(var(--hix-edge) + 12px);
   top: 50%;
   translate: 0 -50%;
   display: grid;
   justify-items: center;
   gap: 8px;
-  padding: 10px;
+  padding: 11px;
   color: var(--hix-accent-ink);
-  font-size: .8rem;
+  font-size: .86rem;
   font-variant-numeric: tabular-nums;
 }
-.fire-oxygen meter {
-  appearance: none;
-  display: block;
-  width: 12px;
-  height: clamp(56px, 21vh, 150px);
-  border-radius: 999px;
-  background: linear-gradient(to top, var(--hix-accent) 0 var(--oxygen, 100%), #55462724 var(--oxygen, 100%));
+.fire-oxygen meter { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.fire-oxygen-tube {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 29px;
+  height: clamp(98px, 25vh, 194px);
+  border: 3px solid color-mix(in srgb, var(--hix-pastel), var(--hix-accent-ink) 28%);
+  border-radius: 12px 12px 5px 5px;
+  background: #55462728;
+  box-shadow: inset 0 2px 6px #5732273a, 0 1px 3px #fff8;
 }
-.fire-oxygen meter::-webkit-meter-bar { background: transparent; border: 0; }
-.fire-oxygen meter::-webkit-meter-optimum-value { background: transparent; }
-.fire-oxygen meter::-moz-meter-bar { background: transparent; }
+.fire-oxygen-tube::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #fff8, transparent 30% 80%, #fff4),
+    repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), #fff8 calc(25% - 1px) 25%);
+  pointer-events: none;
+}
+.fire-oxygen-liquid {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--oxygen, 100%);
+  border-radius: 42% 55% 0 0 / 6px 5px 0 0;
+  background: radial-gradient(circle at 32% 44%, #fff9 1px, transparent 2px),
+    radial-gradient(circle at 70% 72%, #fff9 1px, transparent 2px),
+    linear-gradient(to top, var(--hix-accent), var(--hix-pastel));
+  box-shadow: inset 0 2px 2px #fff8;
+  transition: height 180ms linear;
+}
+.fire-oxygen-value {
+  display: grid;
+  place-items: center;
+  min-width: 49px;
+  aspect-ratio: 1;
+  margin-top: -9px;
+  z-index: 1;
+  border: var(--hix-border);
+  border-radius: 50%;
+  background: radial-gradient(at 25% 17%, #fffdf4, var(--hix-pastel));
+  box-shadow: var(--hix-object-shadow);
+  font-weight: 780;
+}
+
+.hix-ui dialog.fire-report-phone {
+  --phone-radius: clamp(26px, 6dvh, 48px);
+  pointer-events: auto;
+  width: min(338px, calc(100vw - 32px), 50dvh);
+  aspect-ratio: 1 / 1.9;
+  max-height: calc(100dvh - 24px);
+  overflow: visible;
+  color-scheme: light;
+  margin: auto auto min(2vh, 16px);
+  padding: clamp(5px, 1.3dvh, 10px);
+  border: 2px solid #6b6e71;
+  border-radius: var(--phone-radius);
+  background: linear-gradient(115deg, #505356, #1d1e20 14%, #28292b 87%, #626568);
+  box-shadow: inset 0 0 0 2px #111, 0 14px 42px #100b1470;
+  color: #25222a;
+}
+.hix-ui dialog.fire-report-phone[open] {
+  grid-template-rows: minmax(0, 1fr);
+  animation: fire-phone-raise 260ms cubic-bezier(.2, .7, .2, 1) both;
+}
+@keyframes fire-phone-raise {
+  from { transform: translateY(24%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hix-ui dialog.fire-report-phone[open] { animation: none; }
+}
+.fire-report-phone::before,
+.fire-report-phone::after {
+  content: "";
+  position: absolute;
+  width: 4px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #353639, #77797b, #252526);
+  pointer-events: none;
+}
+.fire-report-phone::before { left: -5px; top: 22%; height: 7%; box-shadow: 0 44px #535557; }
+.fire-report-phone::after { right: -5px; top: 29%; height: 10%; }
+.fire-report-phone::backdrop { background: #120e1429; }
+.fire-phone-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 1dvh, 10px);
+  min-height: 0;
+  overflow: auto;
+  padding: clamp(12px, 2.6dvh, 24px) clamp(10px, 2.9dvh, 24px) 10px;
+  background: linear-gradient(165deg, #eaf0f4, #fbfaf6 78%);
+  border-radius: calc(var(--phone-radius) - 10px);
+  text-align: center;
+}
+.fire-phone-screen::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 5px;
+  width: 36px;
+  height: 4px;
+  translate: -50% 0;
+  border-radius: 999px;
+  background: #60686d;
+}
+.fire-phone-screen > strong { font-size: clamp(.76rem, 2dvh, .93rem); }
+.fire-phone-screen [data-report-status]:empty { display: none; }
+
+.fire-phone-number {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 36px;
+  align-items: center;
+  min-height: clamp(32px, 10dvh, 86px);
+}
+.fire-phone-number output { grid-column: 2; font-size: clamp(1.4rem, 5vh, 2.2rem); font-variant-numeric: tabular-nums; }
+.fire-phone-number [data-key] { grid-column: 3; }
+.hix-ui .fire-phone-number [data-key] { background: transparent; border: 0; box-shadow: none; font-size: 1.2rem; }
+.fire-phone-keys {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(4px, 1.15dvh, 10px);
+  width: 100%;
+  max-width: 258px;
+  margin: 0 auto;
+  justify-items: center;
+}
+.hix-ui .fire-phone-screen button { padding: 7px 4px; font-size: .9rem; border-radius: 12px; }
+.hix-ui .fire-phone-screen [data-call] {
+  justify-self: center;
+  border-radius: 999px;
+  background: #287d56;
+  color: #fff;
+  padding: 0;
+  width: clamp(36px, 9dvh, 57px);
+  aspect-ratio: 1;
+  background: linear-gradient(145deg, #5bad54, #287b4d);
+  box-shadow: inset 0 1px 1px #fff4, 0 3px 7px #24513b38;
+}
+.hix-ui .fire-phone-screen [data-call]:hover { background: #206846; }
+.fire-phone-screen [data-call] span { font-size: clamp(1rem, 3.2dvh, 1.5rem); }
+.fire-phone-screen [role="status"] { min-height: 1.45em; font-size: .84rem; }
+
+.fire-phone-screen [data-dial-panel] { display: grid; gap: clamp(4px, 1.4dvh, 12px); }
+.fire-phone-screen [data-close] { margin-top: auto; }
+.hix-ui .fire-phone-screen .fire-phone-keys button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, clamp(30px, 10.3dvh, 65px));
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 50%;
+  background: #ffffff50;
+  color: var(--hix-text);
+  border: 1px solid #9cacb5;
+  box-shadow: inset 0 1px 1px #fff9;
+  font-size: clamp(1.29rem, 3.8vh, 1.9rem);
+  line-height: 1;
+}
+.hix-ui .fire-phone-screen .fire-phone-keys button:hover { background: var(--hix-pastel); }
+.fire-phone-keys small { margin-top: 2px; font-size: .36em; letter-spacing: .13em; }
+.fire-report-phone.is-screen-off .fire-phone-screen { background: #111014; }
+.fire-report-phone.is-screen-off .fire-phone-screen > :not([role="status"]) { visibility: hidden; }
+.fire-report-phone.is-screen-off [role="status"] { position: absolute; clip-path: inset(50%); }
+.fire-phone-mic {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #eee5dc;
+  color: #433a36;
+}
+.fire-phone-mic meter { width: 100%; height: 13px; }
+.fire-phone-mic meter::-webkit-meter-bar { background: #d6c9bf; border: 0; border-radius: 8px; }
+.fire-phone-mic meter::-webkit-meter-optimum-value { background: #268353; border-radius: 8px; }
+.fire-phone-mic meter::-moz-meter-bar { background: #268353; border-radius: 8px; }
+.fire-phone-transcript {
+  max-height: 4em;
+  overflow: auto;
+  font-size: .84rem;
+  overflow-wrap: anywhere;
+}
+
+.fire-quiz, .fire-quiz-options { display: grid; gap: 10px; }
+.fire-quiz h3 { margin: 0 0 4px; font-size: 1.12rem; line-height: 1.45; }
+.fire-quiz-progress { color: var(--hix-accent-ink); font-weight: 780; }
+.fire-quiz-options button { text-align: left; }
+.fire-quiz-options button:disabled { cursor: default; }
+.fire-quiz-feedback:empty { display: none; }
+
+.fire-oxygen.is-draining {
+  border-color: #f35555;
+  color: #982c32;
+  box-shadow: var(--hix-shadow), 0 0 16px #ea4c4c70;
+  animation: fire-oxygen-alert 950ms ease-in-out infinite alternate;
+}
+.fire-oxygen.is-draining .fire-oxygen-liquid {
+  background: linear-gradient(to top, #bc2935, #ffaaa2);
+}
+@keyframes fire-oxygen-alert {
+  from { box-shadow: var(--hix-shadow), 0 0 8px #e84a4a55; }
+  to { box-shadow: var(--hix-shadow), 0 0 23px 4px #f0444490; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fire-oxygen.is-draining { animation: none; }
+}
