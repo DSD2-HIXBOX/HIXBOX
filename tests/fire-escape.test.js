@@ -142,5 +142,6 @@ test('speech keywords accept Korean spacing and attached particles', () => {
   assert.deepEqual(reportKeywords('공주초등학교인데요'), {school: true, fire: false});
   assert.deepEqual(reportKeywords('학교에 불이 났어요'), {school: false, fire: true});
   assert.deepEqual(reportKeywords('공주 초등학교에 불!'), {school: true, fire: true});
+  assert.deepEqual(reportKeywords('공주초등학교에서불이났어요'), {school: true, fire: true});
   assert.deepEqual(reportKeywords('불편해요'), {school: false, fire: false});
 });

@@ -4,7 +4,7 @@ export function reportKeywords(transcript) {
   const text = transcript.normalize('NFKC');
   return {
     school: text.replace(/\s+/g, '').includes('공주초등학교'),
-    fire: /(?:^|[\s\p{P}])불(?=$|[\s\p{P}이가은을도만로부터]|났|나요)/u.test(text),
+    fire: /(?:^|[\s\p{P}]|학교(?:에서|에|인데)?|에서)불(?=$|[\s\p{P}이가은을도만로부터]|났|나요)/u.test(text),
   };
 }
 
@@ -32,7 +32,7 @@ export function createReportPhone(root, {onReport, onClose, onReceipt}) {
     '<meter min="0" max="1" value="0" aria-label="마이크 입력 크기"></meter>',
     '</div>',
     '<p class="fire-phone-transcript" data-transcript hidden></p>',
-    '<button type="button" data-retry hidden>마이크 다시 시작</button>',
+    '<button type="button" data-retry hidden>음성 인식 다시 시작</button>',
     '</div>',
     '<p data-report-status role="status"></p>',
     '<button type="button" data-close>휴대폰 넣기</button>',
@@ -46,6 +46,8 @@ export function createReportPhone(root, {onReport, onClose, onReceipt}) {
   const dialPanel = dialog.querySelector('[data-dial-panel]');
   const callPanel = dialog.querySelector('[data-call-panel]');
   const retry = dialog.querySelector('[data-retry]');
+  const localOptions = {langs: ['ko-KR'], processLocally: true};
+  let spokenTail = '';
   const micStatus = dialog.querySelector('[data-mic-status]');
   const meter = dialog.querySelector('meter');
   const transcript = dialog.querySelector('[data-transcript]');
@@ -138,6 +140,8 @@ export function createReportPhone(root, {onReport, onClose, onReceipt}) {
     if (input) {
       cancelAnimationFrame(input.frame);
       input.source?.disconnect();
+      input.analyser?.disconnect();
+      input.silentOutput?.disconnect();
       for (const track of input.stream?.getTracks() ?? []) track.stop();
     }
     meter.value = 0;
@@ -146,7 +150,7 @@ export function createReportPhone(root, {onReport, onClose, onReceipt}) {
   async function startMeter() {
     stopMeter();
     micStatus.textContent = '마이크 연결 중…';
-    const input = {};
+    const input = {lastSignal: performance.now()};
     microphone = input;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({audio: true});
@@ -156,7 +160,10 @@ export function createReportPhone(root, {onReport, onClose, onReceipt}) {
       }
       input.stream = stream;
       const track = stream.getAudioTracks()[0];
-      const analyser = phoneAudio.createAnalyser();
+      const analyser = input.analyser = phoneAudio.createAnalyser();
+      input.silentOutput = phoneAudio.createGain();
+      input.silentOutput.gain.value = 0;
+      analyser.connect(input.silentOutput).connect(phoneAudio.destination);
       input.source = phoneAudio.createMediaStreamSource(stream);
       input.source.connect(analyser);
       analyser.fftSize = 1024;
@@ -174,16 +181,24 @@ export function createReportPhone(root, {onReport, onClose, onReceipt}) {
         micStatus.textContent = '마이크 연결이 끊겼어요.';
         retry.hidden = false;
       };
-      const sample = () => {
+      const sample = now => {
         analyser.getFloatTimeDomainData(samples);
         let squares = 0;
         for (const value of samples) squares += value * value;
         const rms = Math.sqrt(squares / samples.length);
         const level = Math.max(0, Math.min(1, (20 * Math.log10(rms) + 54) / 39));
         meter.value += (level - meter.value) * (level > meter.value ? .45 : .16);
+        if (level > .06) input.lastSignal = now;
+        const noSignal = now - input.lastSignal > 4000 || track.muted;
+        const message = noSignal
+          ? '마이크에 소리가 들어오지 않아요. 입력을 확인한 뒤 다시 말해 주세요.'
+          : '마이크 연결됨 · 말하면 막대가 움직여요';
+        if (micStatus.textContent !== message) micStatus.textContent = message;
+        if (noSignal) retry.hidden = false;
         input.frame = requestAnimationFrame(sample);
       };
-      sample();
+      sample(performance.now());
+      return track;
     } catch (error) {
       if (microphone !== input) return;
       stopMeter();
@@ -207,48 +222,65 @@ export function createReportPhone(root, {onReport, onClose, onReceipt}) {
     else if (!heard.fire) status.textContent = '학교에서 어떤 일이 났는지 말해 주세요.';
   }
 
-  function listen() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let localReady = false;
+  if (typeof SpeechRecognition?.available === 'function') {
+    SpeechRecognition.available(localOptions).then(value => {
+      localReady = value === 'available';
+    }).catch(() => {});
+  }
+
+  function listen(useLocal = localReady) {
     stopRecognition();
+    stopMeter();
     retry.hidden = true;
     phoneAudio.resume().catch(() => {});
-    void startMeter();
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
       status.textContent = '이 브라우저는 음성 인식을 지원하지 않아요. Chrome이나 Edge에서 열어 주세요.';
       return;
     }
+    status.textContent = '마이크를 허용하면 음성 인식이 시작돼요.';
+    micStatus.textContent = '마이크 연결 중…';
     const session = new SpeechRecognition();
     recognition = session;
     session.lang = 'ko-KR';
-    session.continuous = true;
-    session.interimResults = false;
+    session.continuous = false;
+    session.interimResults = true;
+    if ('processLocally' in session) session.processLocally = useLocal;
     let started = false;
     const failed = message => {
       if (recognition !== session) return;
       stopRecognition();
+      stopMeter();
+      micStatus.textContent = '마이크 입력 중지';
       status.textContent = message;
       retry.hidden = false;
     };
-    const start = () => {
+    function start() {
       started = false;
       try { session.start(); }
-      catch { failed('마이크를 시작할 수 없어요. 다시 시도해 주세요.'); }
-    };
+      catch { failed('음성 인식을 시작할 수 없어요. 다시 시도해 주세요.'); }
+    }
     session.onstart = () => {
       if (recognition !== session) return;
       started = true;
+    };
+    session.onaudiostart = () => {
+      if (recognition !== session) return;
+      if (!microphone) void startMeter();
       showMissing();
     };
     session.onresult = event => {
       if (recognition !== session) return;
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i];
-        if (!result.isFinal) continue;
         const spoken = result[0].transcript.trim();
         if (!spoken) continue;
         transcript.textContent = '인식한 말: ' + spoken;
         transcript.hidden = false;
-        const keywords = reportKeywords(spoken);
+        if (!result.isFinal) continue;
+        const keywords = reportKeywords(spokenTail + " " + spoken);
+        spokenTail = spoken.slice(-60);
         heard.school ||= keywords.school;
         heard.fire ||= keywords.fire;
       }
@@ -264,10 +296,13 @@ export function createReportPhone(root, {onReport, onClose, onReceipt}) {
     };
     session.onerror = ({error}) => {
       if (error === 'no-speech') return;
-      const denied = error === 'not-allowed' || error === 'service-not-allowed';
-      failed(denied
+      if (useLocal && (error === 'service-not-allowed' || error === 'language-not-supported')) {
+        listen(false);
+        return;
+      }
+      failed(error === 'not-allowed'
         ? '브라우저에서 마이크 권한을 허용한 뒤 다시 시작해 주세요.'
-        : '음성 인식이 연결되지 않았어요. 마이크와 인터넷 연결을 확인해 주세요.');
+        : '음성 인식 서비스에 연결할 수 없어요. 다시 시작해 주세요.');
     };
     session.onend = () => {
       if (recognition !== session || !dialog.open || received) return;
@@ -277,7 +312,6 @@ export function createReportPhone(root, {onReport, onClose, onReceipt}) {
       }
       restartTimer = setTimeout(start, 300);
     };
-    status.textContent = '마이크를 시작하는 중…';
     start();
   }
 
@@ -332,6 +366,7 @@ export function createReportPhone(root, {onReport, onClose, onReceipt}) {
       status.textContent = '';
 
       heard = {school: false, fire: false};
+      spokenTail = '';
       transcript.hidden = true;
       transcript.textContent = '';
       dialPanel.hidden = false;

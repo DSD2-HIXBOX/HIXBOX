@@ -97,7 +97,7 @@ export function createCommonUI({
     `<button type="button" class="hix-menu-button${primary ? ' hix-primary' : ''}" data-action="${action}">${actionIcons[iconName] ? icon(actionIcons[iconName]) : ''}<span>${label}</span></button>`;
   const titles = {
     pause: '일시 정지', controls: '조작 방법', intro: '기본 조작 방법',
-    settings: '설정', restart: '다시 시작할까요?', home: '메인으로 돌아갈까요?', result: '체험 완료', quiz: '화재 대피 복습 퀴즈',
+    settings: '설정', restart: '다시 시작할까요?', home: '메인으로 돌아갈까요?', result: '체험 완료', quiz: '화재 대피 복습 퀴즈', gameOver: '게임 오버',
   };
 
   function show(next) {
@@ -123,6 +123,9 @@ export function createCommonUI({
         for (const audio of media) audio.setVolume(volume);
       };
 
+    } else if (next === 'gameOver') {
+      dialog.insertAdjacentHTML('beforeend', '<p>연기를 너무 많이 마셨어요.</p>'
+        + button('restart-after-game-over', '다시 시작', 'restart', true));
     } else if (next === 'quiz' && result.renderQuiz) {
       dialog.append(result.renderQuiz());
       dialog.insertAdjacentHTML('beforeend', button('quiz-result', '결과 보기로 돌아가기', 'back'));
@@ -188,7 +191,7 @@ export function createCommonUI({
   function cancel() {
     if (page === 'pause' || page === 'intro') resume();
     else if (page === 'quiz') show('result');
-    else if (page !== 'result') show(back);
+    else if (page !== 'result' && page !== 'gameOver') show(back);
   }
 
   root.addEventListener('click', event => {
@@ -202,7 +205,7 @@ export function createCommonUI({
       back = page === 'result' ? 'result' : 'pause';
       show(action);
     }
-    if (action === 'confirm-restart') onRestart?.();
+    if (action === 'confirm-restart' || (action === 'restart-after-game-over' && page === 'gameOver')) onRestart?.();
     if (action === 'confirm-home') onHome?.();
   });
   dialog.addEventListener('cancel', event => { event.preventDefault(); cancel(); });
@@ -378,6 +381,7 @@ export function createCommonUI({
       }
     },
     record(event) { events.push(event); },
+    gameOver() { this.hint(null); show('gameOver'); },
     finish() {
       const evaluation = evaluate?.(events.slice());
       if (!evaluation) return;

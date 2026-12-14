@@ -220,7 +220,7 @@ async function main() {
   function showPlaying(locked) {
     if (phone.open) return;
     const wasPlaying = playing;
-    playing = locked && !ui.paused && (document.pointerLockElement === canvas || (story.completed && pc.dragMode));
+    playing = locked && !story.exhausted && !ui.paused && (document.pointerLockElement === canvas || (story.completed && pc.dragMode));
     previousTime = 0;
     pc.keys.clear();
     if (playing) {
@@ -486,8 +486,15 @@ async function main() {
         if (posture.crouched && lowReady && covered) recordAction('protected-in-smoke');
       }
       const previousOxygen = story.oxygen;
-      story.updateOxygen(elapsed, smoke, posture.crouched && lowReady, covered);
+      story.updateOxygen(elapsed, smoke, posture.crouched && lowReady, covered, effects.isInCorridor(rig.position));
       const losingOxygen = story.oxygen < previousOxygen;
+      if (story.exhausted) {
+        updateOxygenHUD(false);
+        guidance.pending.length = 0;
+        guidancePlayback?.stop();
+        ui.gameOver();
+        return;
+      }
       guidance.warnOxygen(previousOxygen, story.oxygen);
       updateGuidance(elapsed, smoke);
       updateOxygenHUD(losingOxygen);

@@ -24,8 +24,10 @@ export class FireEscapeStory {
     this.oxygen = 100;
   }
 
-  updateOxygen(dt, smoke, crouched, covered) {
-    if (smoke && (!covered || (smoke === 'dense' && !crouched))) {
+  get exhausted() { return this.oxygen === 0; }
+
+  updateOxygen(dt, smoke, crouched, covered, inCorridor = false) {
+    if (smoke && (!covered || ((inCorridor || smoke === 'dense') && !crouched))) {
       this.oxygen = Math.max(0, this.oxygen - OXYGEN_LOSS_PER_SECOND * dt);
     }
   }
