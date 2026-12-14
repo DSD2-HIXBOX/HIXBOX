@@ -73,7 +73,7 @@ async function main(){
   navigate:url=>location.assign(url)
  });
  window.addEventListener('pagehide',()=>leave(),{once:true});
- common=await installEarthquakeCommonUI({session:earthquake.session,world,renderer,scene,camera,pc,interaction,reset,notify,rig,collision,quake,posture,smoothEye,schoolBag,route,onHome:()=>leave(new URL('home/index.html',document.baseURI).href)});
+ common=await installEarthquakeCommonUI({session:earthquake.session,world,renderer,scene,camera,pc,interaction,reset,notify,rig,collision,quake,posture,smoothEye,schoolBag,route,onHome:()=>leave((import.meta.env.VITE_HOME_URL?new URL(import.meta.env.VITE_HOME_URL,document.baseURI):new URL('home/index.html',document.baseURI)).href)});
  if(import.meta.env.DEV&&new URLSearchParams(location.search).get('dev')==='1'){const {installDoorPreview}=await import('../story/EarthquakeDoorPreview.js');installDoorPreview({common,pc,rig,collision,camera});}
  for(const selector of ['#hint','#crosshair','.location','.hud-bottom'])$(selector).style.display='none';
  $('#pc').onclick=async()=>{if(!ready)return;posture.reset();pc.dragMode=true;showPlaying(true);common.start();};$('#reset').onclick=reset;document.addEventListener('keydown',e=>{if(e.code==='Escape'&&pc.active&&!common.paused){e.preventDefault();common.ui.pause();}if(e.code==='KeyR'&&!e.target?.closest?.('input,select,textarea,[contenteditable]')&&pc.active&&!pc.inputLocked&&!e.repeat)reset();},eventOptions);

@@ -16,12 +16,14 @@ export async function chat(messages,env=process.env,{signal}={}){
  const problem=validateMessages(messages);if(problem)return {status:400,body:{error:problem,code:'bad-request'}};
  if(!env.GEMINI_API_KEY)return {status:503,body:{error:'서버에 GEMINI_API_KEY가 설정되지 않았습니다.',code:'no-api-key'}};
  const model=modelFor(env);if(model!==GEMINI_MODEL)return {status:400,body:{error:'확인된 무료 Flash 모델 설정을 사용해 주세요.',code:'unsupported-model'}};
- let response;
+ let response;const cancellation=new AbortController(),abort=()=>cancellation.abort();
+ const timeout=setTimeout(abort,Math.min(60000,Math.max(1000,Number(env.PIO_AI_TIMEOUT_MS)||20000)));
+ if(signal?.aborted)abort();else signal?.addEventListener('abort',abort,{once:true});
  try{response=await fetch(ENDPOINT+model+':generateContent',{
   method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':env.GEMINI_API_KEY},
   body:JSON.stringify({systemInstruction:{parts:[{text:PIO_SYSTEM_PROMPT}]},contents:messages.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{maxOutputTokens:Math.min(2048,Math.max(256,Number(env.PIO_MAX_TOKENS)||1024)),thinkingConfig:{thinkingLevel:'low'},responseMimeType:'application/json',responseJsonSchema:{type:'object',properties:{actions:{type:'array',maxItems:2,items:{type:'object',properties:{name:{type:'string',enum:['open_exit_door','guide_to_exit','wait_near_exit']},target:{type:'string'}},required:['name','target']}},say:{type:'string'},motion:{type:'string',enum:['none','greet','warn']},nudges:{type:'array',items:{type:'string'},maxItems:2}},required:['say','motion','nudges','actions']}}}),
-  signal:AbortSignal.any([AbortSignal.timeout(Math.min(60000,Math.max(1000,Number(env.PIO_AI_TIMEOUT_MS)||20000))),...(signal?[signal]:[])]),redirect:'error'
- });}catch{return {status:504,body:{error:'Gemini API에 연결하지 못했습니다.',code:'upstream-unreachable'}};}
+  signal:cancellation.signal,redirect:'manual'
+ });}catch(error){console.warn('pio-upstream-unreachable',{name:error?.name||'Error'});return {status:504,body:{error:'Gemini API에 연결하지 못했습니다.',code:'upstream-unreachable'}};}finally{clearTimeout(timeout);signal?.removeEventListener('abort',abort);}
  // Never log upstream error text, request objects or credentials.
  if(!response.ok){if(response.status===429)return {status:429,body:{error:'Gemini 무료 사용량 또는 요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요. 유료 API로 전환하지 않습니다.',code:'quota-exceeded',upstreamStatus:429}};
   return {status:502,body:{error:response.status===401||response.status===403?'Gemini 키 권한 또는 API 사용 설정을 확인해 주세요.':`Gemini API 요청 실패(${response.status})`,code:'upstream-error',upstreamStatus:response.status}};}

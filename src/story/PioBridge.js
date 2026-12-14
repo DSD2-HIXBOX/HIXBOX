@@ -11,7 +11,7 @@ import '../agents/pio/pio.css';
 import {connectPioCaptions,pioStage,pioAction} from './PioUIChannel.js';
 
 export async function installPioBridge({ui,session,pc,notify,scene,rig,camera,collision,doors=[],scriptedOnly=false,introAI=false}){
- const base=import.meta.env.VITE_PIO_API_BASE||new URL('api/pio/',document.baseURI).href;
+ const base=new URL(import.meta.env.VITE_PIO_API_BASE||'api/pio/',document.baseURI).href;
  const endpoint=name=>new URL(name,base.endsWith('/')?base:base+'/').href;
  const storySpeech=new StorySpeechLedger();let controller=null;const dialogueWaiters=new Set();
  const tts=ttsBrowser({lang:'ko-KR',...readVoice(window.localStorage)});
