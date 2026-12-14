@@ -12,16 +12,24 @@ Node.js 22 LTS에서 `npm install` 후 `npm run dev`로 실행합니다.
 
 `npm test`로 카드 순서와 이동·충돌을 검사하고 `npm run build`로 배포용 파일을 생성합니다.
 
-## HIXBOX 소개 페이지와 학교 체험 함께 빌드
 
-저장소 루트에서 다음을 실행합니다.
+## 메인만 배포
 
-```sh
-git lfs pull
-npm ci
+메인: https://dsd2-hixbox.github.io/HIXBOX/
+지진: https://dsd2-hixbox.github.io/HIXBOX-earthquake/
+
+메인 배포에는 소개 화면·캐릭터·선택 로비·소개용 학교 모형만 포함합니다.
+지진 버튼은 독립 GitHub Pages로 이동합니다. 다른 세 콘텐츠의 기존 선택 이벤트는 유지합니다.
+팀별 배포 주소가 준비되면 src/scenario-links.js에 해당 id의 HTTPS 주소를 추가합니다.
+
+저장소 루트에서:
+git lfs pull --include=main-page/hero-school.glb
 npm ci --prefix main-page
+npm test --prefix main-page
 node main-page/scripts/build-site.mjs
-npm --prefix main-page run preview
-```
 
-배포할 폴더는 `main-page/dist/`입니다. 배포 루트 `/`에서 RE:ACT 소개 페이지가 열리고, **체험 시작하기**를 누르면 같은 페이지 맨 아래의 시작 섹션(`#start`)으로 이동합니다. 기존 학교 탐색 화면은 별도 주소 `/school/`에서 열 수 있습니다. 소개 페이지의 로비와 네 재난 선택 이벤트는 원본대로 유지됩니다.
+배포할 폴더는 main-page/dist/입니다.
+소개용 학교 모형은 원본 SHA-256 검증을 유지한 gzip 분할 파일로 제공하며, 학교 체험용 GLB·충돌·지진 스토리를 복사하지 않습니다.
+GitHub Pages 소스는 HIXBOX 저장소의 gh-pages 브랜치입니다. 편집 소스는 main-page 브랜치에 유지합니다.
+지진 편집 소스는 기존 earthquake 브랜치에 남아 있고 HIXBOX-earthquake 저장소에는 배포 파일만 보관합니다.
+API 키는 어느 정적 저장소에도 넣지 않습니다.

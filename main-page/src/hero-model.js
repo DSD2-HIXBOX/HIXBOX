@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
-import schoolModelUrl from '../hero-school.glb?url'
+import {loadHeroModel} from './load-hero-model.js'
 
 const modelPath = '학교 모델링/school.glb'
 
@@ -97,9 +97,7 @@ export function createHeroModel(viewport){
  resize()
 
  const loader=new GLTFLoader()
- loader.load(
-  schoolModelUrl,
-  gltf=>{
+ const onLoad=gltf=>{
    try{
     const model=gltf.scene
     const bounds=new THREE.Box3().setFromObject(model)
@@ -139,14 +137,11 @@ export function createHeroModel(viewport){
    }catch(error){
     showError(error)
    }
-  },
-  event=>{
-   if(event.total>0){
-    status.textContent=`학교 모델을 불러오는 중... ${Math.round(event.loaded/event.total*100)}%`
-   }
-  },
-  showError
- )
+  };
+ const onProgress=event=>{if(event.total>0)status.textContent='학교 모델을 불러오는 중... '+Math.round(event.loaded/event.total*100)+'%';};
+ if(import.meta.env.DEV)loader.load(new URL('hero-school.glb',document.baseURI).href,onLoad,onProgress,showError);
+ else loadHeroModel(loader,onProgress).then(onLoad,showError);
+
 
  window.addEventListener('pagehide',()=>{
   renderer.setAnimationLoop(null)
